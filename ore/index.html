@@ -128,8 +128,8 @@
       return d3.interpolateRgb(base, SKY_DUSK)(Math.min(0.45, dusk * 0.45));
     }
     function carShape(g, color, night) {
-      g.append("path").attr("d", "M2,-7 Q2,-12 8,-12 L13,-12 L19,-19 Q21,-21 25,-21 L33,-21 Q37,-21 39,-18 L42,-12 Q46,-11 46,-7 L46,-4 Q46,-3 45,-3 L3,-3 Q2,-3 2,-4 Z").style("fill", color);
-      g.append("path").attr("class", "win").attr("d", "M15.5,-12.5 L20.5,-18.5 Q21.5,-19.5 23,-19.5 L27.5,-19.5 L27.5,-12.5 Z M29.5,-12.5 L29.5,-19.5 L33,-19.5 Q35.5,-19.5 36.5,-17.5 L39,-12.5 Z").style("fill", "#dfe9f5").style("opacity", 0.9);
+      g.append("path").attr("d", "M2,-7 Q2,-11 6,-11 L9,-11 L13,-19 Q15,-21 19,-21 L27,-21 Q31,-21 33,-19 L38,-12 L43,-11 Q46,-10 46,-7 L46,-4 Q46,-3 45,-3 L3,-3 Q2,-3 2,-4 Z").style("fill", color);
+      g.append("path").attr("class", "win").attr("d", "M11.5,-12.5 L14.5,-18.5 Q15.5,-19.5 17,-19.5 L22,-19.5 L22,-12.5 Z M24,-12.5 L24,-19.5 L28.5,-19.5 Q31,-19.5 32.5,-17.5 L36.5,-12.5 Z").style("fill", "#dfe9f5").style("opacity", 0.9);
       g.append("path").attr("class", "beam").attr("d", "M45,-9 L80,-16 L80,2 Z").style("fill", "#ffd36b").style("opacity", 0);
       g.append("rect").attr("x", 43).attr("y", -10).attr("width", 3).attr("height", 2).attr("rx", 1).style("fill", "#ffd36b");
       g.append("rect").attr("x", 2).attr("y", -10).attr("width", 2).attr("height", 2).style("fill", "#e63633");
@@ -198,7 +198,7 @@
       while (cars.length < n) {
         var k = cars.length, g = gCars.append("g"), dir = k % 2 ? -1 : 1;
         carShape(g, PALETTE[k % PALETTE.length]);
-        var car = { g: g, dir: dir, x: Math.random() * (sceneW + 120) - 60, v: 38 + (k * 17) % 30, lane: dir > 0 ? roadY + 1 : roadY + 19 };
+        var car = { g: g, dir: dir, x: Math.random() * (sceneW + 120) - 60, v: 38 + (k * 17) % 30, lane: dir > 0 ? roadY + 19 : roadY + 1 };
         cars.push(car);
         if (dur) g.style("opacity", 0).transition().duration(dur).style("opacity", 1);
       }

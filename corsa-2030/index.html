@@ -107,10 +107,10 @@
     function carSide(g, color, flip) {
       // auto vista di lato, lunga 46, alta 20, ruote sul punto 0
       var s = g.append("g").attr("class", "car");
-      s.append("path").attr("d", "M2,-7 Q2,-12 8,-12 L13,-12 L19,-19 Q21,-21 25,-21 L33,-21 Q37,-21 39,-18 L42,-12 Q46,-11 46,-7 L46,-4 Q46,-3 45,-3 L3,-3 Q2,-3 2,-4 Z")
+      s.append("path").attr("d", "M2,-7 Q2,-11 6,-11 L9,-11 L13,-19 Q15,-21 19,-21 L27,-21 Q31,-21 33,-19 L38,-12 L43,-11 Q46,-10 46,-7 L46,-4 Q46,-3 45,-3 L3,-3 Q2,-3 2,-4 Z")
         .style("fill", color);
-      s.append("path").attr("d", "M15.5,-12.5 L20.5,-18.5 Q21.5,-19.5 23,-19.5 L27.5,-19.5 L27.5,-12.5 Z").style("fill", "var(--bg)").style("opacity", 0.85);
-      s.append("path").attr("d", "M29.5,-12.5 L29.5,-19.5 L33,-19.5 Q35.5,-19.5 36.5,-17.5 L39,-12.5 Z").style("fill", "var(--bg)").style("opacity", 0.85);
+      s.append("path").attr("d", "M11.5,-12.5 L14.5,-18.5 Q15.5,-19.5 17,-19.5 L22,-19.5 L22,-12.5 Z").style("fill", "var(--bg)").style("opacity", 0.85);
+      s.append("path").attr("d", "M24,-12.5 L24,-19.5 L28.5,-19.5 Q31,-19.5 32.5,-17.5 L36.5,-12.5 Z").style("fill", "var(--bg)").style("opacity", 0.85);
       s.append("rect").attr("x", 43).attr("y", -10).attr("width", 3).attr("height", 2).attr("rx", 1).style("fill", "#ffd36b");
       [12, 36].forEach(function (cx) {
         var w = s.append("g").attr("class", "wheel").attr("transform", "translate(" + cx + ",-3)");
