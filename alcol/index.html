@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guida dopo aver bevuto: cosa si rischia con il nuovo Codice della strada – Radar QN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<style>
+  .stage { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: center; margin: 22px 0 0; }
+  .stage svg { display: block; overflow: visible; flex: none; }
+  .stage .r-big { margin: 0; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .ctl { margin: 22px 0 0; }
+  .ctl label { font-size: 13px; font-weight: 600; display: block; margin: 0 0 6px; }
+  .scale { position: relative; }
+  .scale svg { display: block; overflow: visible; }
+  input[type=range] { width: 100%; margin: 0; accent-color: var(--ink); height: 28px; cursor: pointer; }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+  .opts button { font: 500 13px/1 var(--sans); color: var(--ink); background: none; border: 1px solid var(--rule); border-radius: 999px; padding: 8px 12px; cursor: pointer; }
+  .opts button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .opts button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .list { margin: 20px 0 0; border-top: 1px solid var(--rule); }
+  .item { display: grid; grid-template-columns: 150px 1fr; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--rule); font-size: 14px; line-height: 1.4; }
+  .item .k { font-weight: 600; }
+  .item .v.none { color: var(--ink-2); }
+  .item .v b { font-variant-numeric: tabular-nums; }
+  .item .v small { display: block; font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+  .item.on .v { animation: flash 600ms ease; }
+  @keyframes flash { from { opacity: 0.2; } to { opacity: 1; } }
+  @media (max-width: 519px) { .item { grid-template-columns: 1fr; gap: 2px; } .stage { gap: 14px; } }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; padding: 4px 8px; border-radius: 3px; color: #fff; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title">Guida dopo aver bevuto, sopra 0,8 grammi per litro scatta anche l’alcolock</h1>
+    <p class="r-sub">Sanzioni previste dall’articolo 186 del Codice della strada, come modificato dalla legge 177 del 2024. Riempi il bicchiere, o sposta il cursore, fino al tasso alcolemico rilevato e scegli l’ora</p>
+  </header>
+
+  <div class="stage">
+    <svg id="ill" width="276" height="160" aria-hidden="true"></svg>
+    <div class="r-big" aria-live="polite">
+      <span class="tag" id="tag"></span>
+      <span class="r-big__num" id="big-num">&nbsp;</span>
+      <span class="r-big__label" id="big-label"></span>
+    </div>
+  </div>
+
+  <div class="ctl">
+    <label for="bac">Tasso alcolemico: <span id="bac-v"></span></label>
+    <div class="scale" id="scale"></div>
+    <input type="range" id="bac" min="0" max="2.5" step="0.05" value="1">
+    <label for="ora" style="margin-top:16px">Ora del controllo: <span id="ora-v"></span></label>
+    <div class="scale" id="hscale"></div>
+    <input type="range" id="ora" min="0" max="23" step="1" value="18">
+    <div class="opts" role="group" aria-label="Circostanze">
+      <button type="button" id="o-crash" aria-pressed="false">Ha provocato un incidente</button>
+    </div>
+  </div>
+
+  <div class="list" id="list"></div>
+
+  <p class="r-note" id="nota">Il bicchiere misura il tasso alcolemico in grammi per litro di sangue, non il numero di bicchieri bevuti: con la stessa quantità di vino il tasso cambia molto a seconda di peso, sesso, cibo e tempo trascorso. Non sono considerate le regole per neopatentati, conducenti sotto i 21 anni e conducenti professionali, per i quali vale il limite di zero grammi per litro (articolo 186-bis), né l’aumento di un terzo per chi ha già sulla patente l’obbligo di alcolock. Con aggravante notturna e incidente insieme, gli importi sono un calcolo indicativo: prima il raddoppio, poi l’aumento. Le pene per omicidio e lesioni stradali sono quelle degli articoli 589-bis e 590-bis del Codice penale per chi guida con un tasso superiore a 1,5 grammi per litro.</p>
+
+  <footer class="r-foot">
+    <span>Fonte: legge 25 novembre 2024, n. 177 e testo degli articoli 186 del Codice della strada e 589-bis e 590-bis del Codice penale come modificati (Normattiva)</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var R = Radar, fmt = R.fmt;
+  var eur = function (v) { return fmt(Math.round(v), 0) + " euro"; };
+  var MAXB = 2.5;
+  var ZONES = [
+    { a: 0, b: 0.5, k: 0, name: "Nessuna sanzione", c: "var(--grey-4)" },
+    { a: 0.5, b: 0.8, k: 1, name: "Illecito amministrativo", c: "var(--red-5)" },
+    { a: 0.8, b: 1.5, k: 2, name: "Reato", c: "var(--red-4)" },
+    { a: 1.5, b: MAXB, k: 3, name: "Reato, fascia più grave", c: "var(--red-2)" }
+  ];
+  function zoneOf(t) { return t <= 0.5 ? ZONES[0] : t <= 0.8 ? ZONES[1] : t <= 1.5 ? ZONES[2] : ZONES[3]; }
+  function mesi(m) {
+    if (m % 12 === 0) { var y = m / 12; return y === 1 ? "un anno" : ({ 2: "due", 3: "tre", 4: "quattro" }[y] || y) + " anni"; }
+    return ({ 3: "tre", 6: "sei", 9: "nove", 18: "diciotto" }[m] || m) + " mesi";
+  }
+  function range(a, b, f) { return "da " + f(a) + " a " + f(b); }
+
+  // regole dell'art. 186 c. 2, 2-bis, 2-sexies, 9-ter
+  function rules(t, night, crash) {
+    var z = zoneOf(t), out = { z: z, items: [] };
+    if (z.k === 0) {
+      out.max = 0;
+      out.items = [
+        ["Sanzione", null, "Nessuna, per chi ha la patente da più di tre anni e non guida per lavoro"],
+        ["Patente", null, "Resta valida"]
+      ];
+      return out;
+    }
+    var mult = crash ? 2 : 1;
+    var base = { 1: [543, 2170], 2: [800, 3200], 3: [1500, 6000] }[z.k];
+    var lo = base[0] * mult, hi = base[1] * mult, nightOk = night && z.k > 1;
+    if (nightOk) { lo = lo * 4 / 3; hi = hi * 1.5; }
+    out.max = hi;
+    var money = z.k === 1 ? "Sanzione amministrativa" : "Ammenda";
+    var notes = [];
+    if (crash) notes.push("raddoppiata perché il conducente ha provocato un incidente");
+    if (nightOk) notes.push("aumentata da un terzo alla metà perché di notte");
+    if (night && z.k === 1) notes.push("l’aumento notturno vale solo per l’ammenda dei reati, sopra 0,8 g/l");
+    out.items.push([money, "da " + fmt(Math.round(lo), 0) + " a " + eur(hi), notes.join("; ")]);
+    // arresto
+    var arr = { 1: null, 2: [0, 6], 3: [6, 12] }[z.k];
+    if (!arr) out.items.push(["Arresto", null, "No, è un illecito amministrativo"]);
+    else {
+      var a0 = arr[0] * mult, a1 = arr[1] * mult;
+      out.items.push(["Arresto", a0 ? range(a0, a1, mesi) : "Fino a " + mesi(a1), crash ? "pena raddoppiata per l’incidente" : ""]);
+    }
+    // patente
+    var sus = { 1: [3, 6], 2: [6, 12], 3: [12, 24] }[z.k];
+    if (crash && z.k === 3) out.items.push(["Patente", "Revocata", "sempre, se chi provoca l’incidente ha un tasso superiore a 1,5 g/l"]);
+    else out.items.push(["Patente", "Sospesa " + range(sus[0] * mult, sus[1] * mult, mesi),
+      z.k === 3 ? "il doppio se l’auto è di un’altra persona; revocata in caso di recidiva entro due anni" : (crash ? "sospensione raddoppiata per l’incidente" : "")]);
+    // alcolock
+    if (z.k === 1) out.items.push(["Alcolock", null, "Non previsto"]);
+    else out.items.push(["Alcolock", "Obbligatorio per almeno " + (z.k === 2 ? "due" : "tre") + " anni", "dopo la condanna, sulla patente compaiono i codici 68 (niente alcol) e 69 (solo veicoli con alcolock); il periodo decorre dalla restituzione della patente"]);
+    // veicolo
+    var veh = [];
+    if (z.k === 3) veh.push("Confisca dell’auto, se è di chi guidava");
+    if (crash) veh.push("fermo amministrativo per 180 giorni, se l’auto non è di un’altra persona");
+    out.items.push(["Auto", veh.length ? veh[0].charAt(0).toUpperCase() + veh.join("; ").slice(1) : null, veh.length ? "" : "Nessuna misura sul veicolo"]);
+    if (crash && z.k === 3) out.items.push(["Se ci sono vittime", "Reclusione da 8 a 12 anni per omicidio stradale", "da 3 a 5 anni per lesioni gravi, da 4 a 7 per lesioni gravissime"]);
+    return out;
+  }
+
+  // ---------- illustrazione: calice-misurino (si trascina) e patente ----------
+  var ill = d3.select("#ill");
+  var GT = 14, GB = 102;                     // fondo e bordo utile del calice
+  var gy = d3.scaleLinear().domain([0, MAXB]).range([GB, GT]);
+  var glass = ill.append("g").attr("transform", "translate(6,6)").style("cursor", "ns-resize").style("touch-action", "none");
+  var BOWL = "M6,8 L78,8 Q80,70 60,100 Q50,114 42,114 Q34,114 24,100 Q4,70 6,8 Z";
+  ill.append("defs").append("clipPath").attr("id", "bowl").append("path").attr("d", BOWL);
+  glass.append("path").attr("d", BOWL).style("fill", "var(--grey-5)");
+  var wine = glass.append("rect").attr("clip-path", "url(#bowl)").attr("x", 0).attr("width", 90).style("fill", "var(--red-2)");
+  var surf = glass.append("ellipse").attr("clip-path", "url(#bowl)").attr("cx", 42).attr("rx", 40).attr("ry", 3).style("fill", "var(--red-3)");
+  glass.append("path").attr("d", BOWL).style("fill", "none").style("stroke", "var(--grey-2)").style("stroke-width", 2);
+  glass.append("path").attr("d", "M14,16 Q14,60 24,84").style("fill", "none").style("stroke", "#fff").style("stroke-opacity", 0.55).style("stroke-width", 3).style("stroke-linecap", "round");
+  glass.append("rect").attr("x", 40).attr("y", 113).attr("width", 4).attr("height", 30).style("fill", "var(--grey-2)");
+  glass.append("ellipse").attr("cx", 42).attr("cy", 144).attr("rx", 24).attr("ry", 4.5).style("fill", "var(--grey-2)");
+  [0.5, 0.8, 1.5].forEach(function (v) {
+    var y = gy(v);
+    glass.append("line").attr("x1", 60).attr("x2", 74).attr("y1", y).attr("y2", y).style("stroke", "var(--ink)").style("stroke-width", 1.2);
+    glass.append("text").attr("x", 88).attr("y", y).attr("dy", "0.35em").style("font-size", "10px").style("font-weight", 600).style("fill", "var(--ink-2)").text(fmt(v, 1));
+  });
+  var gLab = glass.append("text").attr("x", 42).attr("y", 132).attr("text-anchor", "middle").style("font-size", "0px");
+  function setGlass(t) {
+    var y = gy(t);
+    wine.attr("y", y).attr("height", t > 0.02 ? Math.max(0, 120 - y) : 0);
+    surf.attr("cy", y).style("opacity", t > 0.02 ? 1 : 0);
+  }
+  glass.on("pointerdown", function (ev) {
+    var node = this; node.setPointerCapture(ev.pointerId);
+    function mv(e) {
+      var y = d3.pointer(e, node)[1];
+      input.value = Math.round(Math.max(0, Math.min(MAXB, gy.invert(y))) * 20) / 20; update();
+    }
+    mv(ev);
+    node.onpointermove = mv;
+    node.onpointerup = node.onpointercancel = function () { node.onpointermove = null; };
+  });
+
+  var card = ill.append("g").attr("transform", "translate(118,30)");
+  card.append("rect").attr("width", 150).attr("height", 96).attr("rx", 8).style("fill", "var(--grey-5)").style("stroke", "var(--grey-4)");
+  card.append("rect").attr("width", 150).attr("height", 20).attr("rx", 8).style("fill", "var(--grey-4)");
+  card.append("rect").attr("y", 12).attr("width", 150).attr("height", 8).style("fill", "var(--grey-4)");
+  card.append("text").attr("x", 10).attr("y", 14).style("font-size", "10px").style("font-weight", 700).style("letter-spacing", "0.08em").style("fill", "var(--ink)").text("PATENTE DI GUIDA");
+  card.append("rect").attr("x", 10).attr("y", 30).attr("width", 34).attr("height", 44).attr("rx", 3).style("fill", "var(--grey-4)");
+  card.append("circle").attr("cx", 27).attr("cy", 45).attr("r", 8).style("fill", "var(--grey-3)");
+  card.append("path").attr("d", "M14,74 Q14,58 27,58 Q40,58 40,74 Z").style("fill", "var(--grey-3)");
+  [34, 46, 58, 70].forEach(function (y, i) { card.append("rect").attr("x", 52).attr("y", y).attr("width", i % 2 ? 60 : 84).attr("height", 5).attr("rx", 2.5).style("fill", "var(--grey-4)"); });
+  var codes = card.append("g").attr("transform", "translate(52,80)");
+  codes.append("rect").attr("x", -6).attr("width", 100).attr("height", 12).attr("rx", 2).style("fill", "var(--blue)");
+  codes.append("text").attr("x", 44).attr("y", 6).attr("dy", "0.35em").attr("text-anchor", "middle").style("font-size", "7.5px").style("font-weight", 700).style("fill", "#fff").text("ALCOLOCK · COD. 68-69");
+  var stamp = card.append("g").attr("transform", "translate(75,50) rotate(-12)");
+  var stampR = stamp.append("rect").attr("x", -62).attr("y", -15).attr("width", 124).attr("height", 30).attr("rx", 4).style("fill", "var(--bg)").style("fill-opacity", 0.78).style("stroke", "var(--red)").style("stroke-width", 2.5);
+  var stampT = stamp.append("text").attr("text-anchor", "middle").attr("dy", "0.35em").style("font-size", "15px").style("font-weight", 700).style("letter-spacing", "0.1em").style("fill", "var(--red)");
+
+  // ---------- scala con le fasce ----------
+  var scaleHost = d3.select("#scale"), scaleSvg, sx;
+  function drawScale(W) {
+    scaleHost.select("svg").remove();
+    sx = d3.scaleLinear().domain([0, MAXB]).range([8, W - 8]);   // il pollice dello slider è largo circa 16px
+    scaleSvg = scaleHost.append("svg").attr("width", W).attr("height", 34);
+    scaleSvg.selectAll("rect").data(ZONES).join("rect").attr("x", function (z) { return sx(z.a) + 1; }).attr("y", 18).attr("height", 10)
+      .attr("width", function (z) { return sx(z.b) - sx(z.a) - 2; }).attr("rx", 2).style("fill", function (z) { return z.c; });
+    var narrow = R.isNarrow(W);
+    scaleSvg.selectAll("text.t").data([0.5, 0.8, 1.5]).join("text").attr("class", "tick-label t").attr("x", sx).attr("y", 12).attr("text-anchor", "middle").text(function (v) { return fmt(v, 1); });
+    scaleSvg.append("text").attr("class", "tick-label").attr("x", sx(0)).attr("y", 12).text("0");
+    scaleSvg.append("text").attr("class", "tick-label").attr("x", sx(MAXB)).attr("y", 12).attr("text-anchor", "end").text(narrow ? fmt(MAXB, 1) : fmt(MAXB, 1) + " g/l");
+  }
+
+  function drawHScale(W) {
+    var hs = d3.select("#hscale"); hs.select("svg").remove();
+    var hx = d3.scaleLinear().domain([0, 23]).range([8, W - 8]), sv = hs.append("svg").attr("width", W).attr("height", 30);
+    var step = (W - 16) / 23;
+    d3.range(24).forEach(function (h) {
+      var n = h >= 22 || h < 7;
+      sv.append("rect").attr("x", hx(h) - step / 2 + 1).attr("y", 16).attr("width", Math.max(1, step - 2)).attr("height", 10).attr("rx", 2)
+        .style("fill", n ? "var(--grey-1)" : "var(--grey-5)");
+    });
+    [0, 7, 12, 22].forEach(function (h) { sv.append("text").attr("class", "tick-label").attr("x", hx(h)).attr("y", 11).attr("text-anchor", h === 0 ? "start" : "middle").text(h + ":00"); });
+  }
+
+  // ---------- stato ----------
+  var q = new URLSearchParams(location.search);
+  var night = false, crash = false, input = document.getElementById("bac"), lastKey = "";
+  function update() {
+    var t = +input.value, r = rules(t, night, crash), z = r.z;
+    d3.select("#bac-v").text(fmt(t, 2) + " grammi per litro");
+    input.setAttribute("aria-valuetext", fmt(t, 2) + " grammi per litro: " + z.name);
+    setGlass(t);
+    d3.select("#tag").text(z.name).style("background", z.k === 0 ? "var(--grey-2)" : z.c).style("color", z.k === 1 || z.k === 2 ? "#440909" : "#fff");
+    d3.select("#big-num").text(r.max ? "Fino a " + eur(r.max) : "0 euro");
+    d3.select("#big-label").text(r.max ? (z.k === 1 ? "di sanzione amministrativa" : "di ammenda, oltre all’arresto") : "sotto 0,5 grammi per litro la guida è consentita");
+    // patente
+    var pat = r.items.filter(function (i) { return i[0] === "Patente"; })[0][1];
+    var stTxt = /Revocata/.test(pat) ? "REVOCATA" : /Sospesa/.test(pat) ? "SOSPESA" : "";
+    var key = stTxt + z.k + crash;
+    stampT.text(stTxt);
+    stampR.attr("width", stTxt.length * 11 + 30).attr("x", -(stTxt.length * 11 + 30) / 2);
+    if (key !== lastKey) {
+      stamp.style("display", stTxt ? null : "none");
+      if (stTxt && !R.reduced) stamp.attr("transform", "translate(75,50) rotate(-12) scale(1.6)").style("opacity", 0).transition().duration(260).ease(d3.easeBackOut).attr("transform", "translate(75,50) rotate(-12) scale(1)").style("opacity", 1);
+    }
+    codes.transition().duration(R.reduced ? 0 : 250).style("opacity", z.k >= 2 ? 1 : 0);
+    // elenco
+    var items = d3.select("#list").selectAll("div.item").data(r.items, function (d) { return d[0]; }).join(function (en) {
+      var it = en.append("div").attr("class", "item"); it.append("span").attr("class", "k"); it.append("span").attr("class", "v"); return it;
+    });
+    items.order();
+    items.select(".k").text(function (d) { return d[0]; });
+    items.select(".v").classed("none", function (d) { return !d[1]; })
+      .html(function (d) { return (d[1] ? "<b>" + d[1] + "</b>" : d[2]) + (d[1] && d[2] ? "<small>" + d[2] + "</small>" : ""); });
+    if (key !== lastKey && !R.reduced) items.classed("on", false).each(function () { void this.offsetWidth; }).classed("on", true);
+    lastKey = key;
+    R.scheduleHeight();
+  }
+  input.addEventListener("input", update);
+  function tog(id, set) {
+    d3.select(id).on("click", function () { var v = this.getAttribute("aria-pressed") !== "true"; this.setAttribute("aria-pressed", v); set(v); update(); });
+  }
+  var ora = document.getElementById("ora");
+  function setHour() { var h = +ora.value; night = h >= 22 || h < 7; d3.select("#ora-v").text((h < 10 ? "0" : "") + h + ":00 " + (night ? "☾ di notte" : "☀ di giorno")); }
+  ora.addEventListener("input", function () { setHour(); update(); });
+  if (q.get("h")) ora.value = q.get("h");
+  setHour();
+  tog("#o-crash", function (v) { crash = v; });
+  if (q.get("t")) input.value = q.get("t");
+  if (q.get("crash")) d3.select("#o-crash").attr("aria-pressed", "true"), crash = true;
+
+  R.responsive(document.getElementById("scale"), function (W) { drawScale(W); drawHScale(W); });
+  update();
+  // ingresso: il valore sale da 0 al tasso iniziale
+  if (!R.reduced && !q.get("t")) {
+    var target = +input.value; input.value = 0; update();
+    R.onFirstView(document.getElementById("ill"), function () {
+      d3.transition().duration(1100).ease(d3.easeCubicOut).tween("bac", function () {
+        var i = d3.interpolateNumber(0, target); return function (k) { input.value = Math.round(i(k) * 20) / 20; update(); };
+      });
+    });
+  }
+})();
+</script>
+</body>
+</html>

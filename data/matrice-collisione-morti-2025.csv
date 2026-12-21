@@ -1,0 +1,12 @@
+Utente;Pedone;Biciclette;Biciclette elettriche;Monopattini elettrici;Ciclomotori;Motocicli;Autovetture;Autocarri (<3,5 t);Mezzi pesanti (>=3,5 t);Autobus o tram;Altri veicoli;Veicolo isolato;Totale
+Pedoni;0;2;0;0;3;32;288;36;39;10;9;0;419
+Ciclisti;0;4;1;0;1;6;107;25;13;2;5;34;198
+Conducenti di biciclette elettriche;0;0;1;0;1;0;21;1;0;0;0;6;30
+Conducenti di monopattini elettrici;0;0;0;0;0;0;13;2;0;1;1;8;25
+Ciclomotoristi;0;0;0;0;3;0;30;3;2;1;1;16;56
+Motociclisti;5;1;1;0;1;45;379;56;44;7;15;248;802
+Occupanti di autovetture;2;0;1;0;0;7;437;63;134;21;11;449;1125
+Occupanti di autocarri (<3,5 t);0;0;0;0;0;0;23;11;14;0;0;28;76
+Occupanti di mezzi pesanti (>=3,5 t);0;0;0;0;0;0;19;3;37;4;0;27;90
+Occupanti di autobus o tram;1;0;0;0;0;0;0;2;0;0;0;3;6
+Altri veicoli;0;1;0;0;0;0;19;4;4;0;1;12;41

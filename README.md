@@ -6,6 +6,9 @@ Dataviz interattive per l'articolo sulla sicurezza stradale a due anni dal nuovo
 - **Le 24 ore della strada: incidenti e morti per ora del giorno**: https://caterinamalanetto-star.github.io/sicurezza-stradale/ore/ (altezza iniziale 1010px)
 - **Morti sulle strade provincia per provincia, 2025 contro 2019**: https://caterinamalanetto-star.github.io/sicurezza-stradale/province/ (altezza iniziale 1160px)
 - **Cinture, seggiolini e telefono: Italia ed Europa a confronto**: https://caterinamalanetto-star.github.io/sicurezza-stradale/sedile-posteriore/ (altezza iniziale 1220px)
+- **Chi ha investito chi: con quale veicolo si sono scontrati i morti sulle strade**: https://caterinamalanetto-star.github.io/sicurezza-stradale/scontri/ (altezza iniziale 1085px)
+- **Dove finiscono le multe: Roma e Bologna a confronto**: https://caterinamalanetto-star.github.io/sicurezza-stradale/multe/ (altezza iniziale 1150px)
+- **Guida dopo aver bevuto: cosa si rischia con il nuovo Codice**: https://caterinamalanetto-star.github.io/sicurezza-stradale/alcol/ (altezza iniziale 1070px)
 
 Indice con anteprime e snippet: https://caterinamalanetto-star.github.io/sicurezza-stradale/
 

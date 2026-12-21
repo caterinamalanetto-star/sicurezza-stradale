@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dove finiscono le multe: Roma e Bologna a confronto – Radar QN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<style>
+  .cities { display: flex; gap: 32px; margin: 26px 0 0; }
+  .city { flex: 1 1 0; min-width: 0; position: relative; }
+  @media (max-width: 559px) { .cities { flex-direction: column; gap: 30px; } }
+  .city h2 { font: 700 22px/1.1 var(--font-title); margin: 0; color: var(--title); }
+  .city .tot { font-size: 13px; color: var(--ink-2); margin: 4px 0 0; }
+  .city svg { display: block; overflow: visible; margin-top: 6px; }
+  .city .sum { display: flex; flex-direction: column; gap: 4px; margin: 12px 0 0; }
+  .city .sum b { white-space: nowrap; font-size: 34px; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .city .sum span { font-size: 13px; line-height: 1.35; color: var(--ink-2); }
+  .keys { display: flex; flex-direction: column; gap: 6px; margin: 22px 0 0; }
+  .keys button { all: unset; cursor: pointer; display: grid; grid-template-columns: 22px 1fr auto auto; gap: 10px; align-items: center; font-size: 13px; padding: 5px 6px; border-radius: 3px; }
+  .keys button:hover, .keys button[aria-pressed="true"] { background: var(--grey-5); }
+  .keys button:focus-visible { outline: 2px solid var(--blue); }
+  .keys .n { font-variant-numeric: tabular-nums; color: var(--ink-2); text-align: right; min-width: 74px; }
+  .keys .n b { color: var(--ink); }
+  .keys .hd { font-size: 12px; color: var(--ink-2); cursor: default; }
+  .keys .hd:hover { background: none; }
+  .coin-k { width: 16px; height: 16px; border-radius: 50%; display: inline-block; box-sizing: border-box; }
+  .coinkey { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); margin: 10px 0 0; }
+  .coinkey span { display: inline-flex; align-items: center; gap: 6px; }
+  .coin { transition: opacity 180ms ease; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title" id="title">&nbsp;</h1>
+    <p class="r-sub">Come Roma e Bologna hanno usato nel 2025 i proventi delle multe per le finalità previste dal Codice della strada. Ogni moneta vale un euro su cento incassati</p>
+  </header>
+
+  <div class="cities" id="cities"></div>
+
+  <div class="coinkey">
+    <span><i class="coin-k" style="background:var(--blue-2)"></i>Spesa per interventi già realizzati</span>
+    <span><i class="coin-k" style="background:transparent;border:1.5px dashed var(--blue-2)"></i>Spesa destinata, interventi ancora da realizzare</span>
+    <span><i class="coin-k" style="background:var(--grey-5)"></i>Resto degli incassi</span>
+  </div>
+
+  <div class="keys" id="keys" role="group" aria-label="Voci di spesa"></div>
+
+  <p class="r-note" id="nota"></p>
+
+  <footer class="r-foot">
+    <span>Fonte: relazioni dei Comuni di Roma e Bologna sui proventi delle sanzioni al Codice della strada, anno 2025 (art. 142, comma 12-quater), ministero dell’Interno</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var R = Radar, fmt = R.fmt;
+  var f0 = function (v) { return fmt(v, 0); }, f1 = function (v) { return fmt(v, 1); };
+  var mln = function (v) { return f1(v / 1e6) + " mln"; };
+
+  var CATS = [
+    { k: "Strade e impianti (multe autovelox)", short: "Strade e impianti, con le multe degli autovelox", c: "var(--blue-1)" },
+    { k: "Segnaletica", short: "Segnaletica", c: "var(--blue-2)" },
+    { k: "Strade, previdenza e altre finalità", short: "Manutenzione delle strade, previdenza degli agenti e altre finalità", c: "var(--blue-3)" },
+    { k: "Controlli e personale", short: "Controlli: mezzi, attrezzature e personale", c: "var(--blue-4)" },
+    { k: "Resto", short: "Resto degli incassi, non vincolato", c: "var(--grey-4)", rest: true }
+  ];
+
+  R.loadCSV("../data/multe-roma-bologna-2025.csv").then(function (rows) {
+    var CITIES = ["Roma", "Bologna"].map(function (name) {
+      var rs = rows.filter(function (r) { return r["Comune"] === name; });
+      var get = function (v) { return rs.filter(function (r) { return r["Voce"] === v; }); };
+      var tot = R.num(get("Proventi totali")[0]["Euro"]), ordE = 0, ordR = 0;
+      var cats = CATS.map(function (c) {
+        if (c.rest) return { cat: c, eur: 0, real: null, refs: [] };
+        var list = get(c.k), eur = d3.sum(list, function (r) { return R.num(r["Euro"]); });
+        var realEur = d3.sum(list, function (r) { return R.num(r["Euro"]) * (R.num(r["Realizzato"]) || 0) / 100; });
+        list.forEach(function (r) { if (/^art\. 208/.test(r["Riferimento"])) { ordE += R.num(r["Euro"]); ordR += R.num(r["Euro"]) * (R.num(r["Realizzato"]) || 0) / 100; } });
+        return { cat: c, eur: eur, real: eur ? realEur / eur : 0, refs: list.filter(function (r) { return R.num(r["Euro"]) > 0; }).map(function (r) { return r["Riferimento"]; }) };
+      });
+      var dest = d3.sum(cats, function (d) { return d.eur; });
+      cats[4].eur = tot - dest;
+      // monete: resto maggiore per arrivare esattamente a 100
+      var raw = cats.map(function (d) { return d.eur / tot * 100; }), base = raw.map(Math.floor), left = 100 - d3.sum(base);
+      raw.map(function (v, i) { return [v - base[i], i]; }).sort(function (a, b) { return b[0] - a[0]; }).slice(0, left).forEach(function (p) { base[p[1]]++; });
+      cats.forEach(function (d, i) { d.coins = base[i]; d.realCoins = d.cat.rest ? 0 : Math.round(d.coins * d.real); });
+      var realTot = d3.sum(cats, function (d) { return d.cat.rest ? 0 : d.eur * d.real; });
+      return { name: name, tot: tot, speed: R.num(get("Proventi da limiti di velocità")[0]["Euro"]), cats: cats, dest: dest, destCoins: 100 - cats[4].coins, realShare: realTot / dest, ordShare: ordR / ordE };
+    });
+    var roma = CITIES[0], bo = CITIES[1];
+    d3.select("#title").text("Su 100 euro di multe, Roma ne destina " + f0(roma.destCoins) + " per strade, segnaletica e controlli. Bologna " + f0(bo.destCoins));
+    d3.select("#nota").text("Le spese sono quelle finanziate con i proventi del 2025 secondo le relazioni inviate al ministero dell’Interno: articolo 208, comma 4 (lettere a, b e c) per le multe ordinarie e articolo 142, comma 12-ter per quelle degli autovelox. " +
+      "Alla lettera c il Codice riconduce sia la manutenzione delle strade sia la previdenza e l’assistenza degli agenti. La quota realizzata è, per ogni voce, la media delle percentuali di attuazione dichiarate per ciascun intervento, pesata sulla spesa. " +
+      "Roma ha incassato con gli autovelox " + mln(roma.speed) + " di euro, Bologna " + mln(bo.speed) + ". Le monete sono arrotondate all’euro più vicino.");
+
+    var hl = null, built = [];
+    var host = d3.select("#cities");
+    var cityDivs = host.selectAll("div.city").data(CITIES).join("div").attr("class", "city");
+    cityDivs.append("h2").text(function (d) { return d.name; });
+    cityDivs.append("p").attr("class", "tot").text(function (d) { return "Proventi delle multe nel 2025: " + mln(d.tot) + " di euro"; });
+    cityDivs.append("div").attr("class", "pig");
+    var sum = cityDivs.append("p").attr("class", "sum");
+    sum.append("b").text(function (d) { return f0(d.destCoins) + " euro"; });
+    sum.append("span").text(function (d) { return "su 100 destinati alla sicurezza stradale. Le opere pagate con le multe ordinarie sono realizzate in media al " + f0(d.ordShare * 100) + "%"; });
+    cityDivs.each(function (d) { d.tip = R.tooltip(this); var t = d.tip; R.dismissOutside(this, function () { t.hide(); }); });
+
+    function drawCity(div, c, W, phase) {
+      var stacked = document.documentElement.clientWidth < 560, cols = stacked ? 20 : 10, gap = stacked ? 2.5 : 4, r = Math.min(13, (W - gap * (cols - 1)) / cols / 2), step = 2 * r + gap;
+      var pigH = 78, gridTop = pigH + 16, H = gridTop + step * (100 / cols);
+      var gridX = (W - (step * cols - gap)) / 2;
+      var host = d3.select(div).select(".pig");
+      host.select("svg").remove();
+      var svg = host.append("svg").attr("width", W).attr("height", H).attr("role", "img")
+        .attr("aria-label", c.name + ": su 100 euro di multe, " + c.destCoins + " destinati alla sicurezza stradale, opere pagate con le multe ordinarie realizzate in media al " + f0(c.ordShare * 100) + "%.");
+      // salvadanaio
+      var px = W / 2, pg = svg.append("g").attr("transform", "translate(" + (px - 46) + ",6)");
+      pg.append("ellipse").attr("cx", 46).attr("cy", 38).attr("rx", 40).attr("ry", 28).style("fill", "var(--grey-4)");
+      pg.append("path").attr("d", "M22,16 L26,2 L36,13 Z").style("fill", "var(--grey-3)");
+      pg.append("rect").attr("x", 80).attr("y", 29).attr("width", 13).attr("height", 16).attr("rx", 6).style("fill", "var(--grey-3)");
+      pg.append("circle").attr("cx", 88).attr("cy", 35).attr("r", 1.5).style("fill", "var(--grey-1)");
+      pg.append("circle").attr("cx", 88).attr("cy", 40).attr("r", 1.5).style("fill", "var(--grey-1)");
+      pg.append("circle").attr("cx", 66).attr("cy", 28).attr("r", 2.6).style("fill", "var(--grey-1)");
+      [[20, 60], [36, 62], [56, 62], [70, 60]].forEach(function (p) { pg.append("rect").attr("x", p[0]).attr("y", p[1]).attr("width", 9).attr("height", 10).attr("rx", 3).style("fill", "var(--grey-3)"); });
+      pg.append("path").attr("d", "M6,36 q-7,-2 -5,-8").style("fill", "none").style("stroke", "var(--grey-3)").style("stroke-width", 3).style("stroke-linecap", "round");
+      pg.append("rect").attr("x", 36).attr("y", 13).attr("width", 20).attr("height", 4).attr("rx", 2).style("fill", "var(--grey-1)");
+      // monete
+      var coins = [];
+      c.cats.forEach(function (d) { for (var i = 0; i < d.coins; i++) coins.push({ d: d, done: i < d.realCoins }); });
+      var cg = svg.append("g");
+      var sel = cg.selectAll("g.coin").data(coins).join("g").attr("class", "coin");
+      sel.append("circle").attr("r", r - 0.8)
+        .style("fill", function (q) { return q.d.cat.rest ? "var(--grey-5)" : q.done ? q.d.cat.c : "transparent"; })
+        .style("stroke", function (q) { return q.d.cat.rest ? "none" : q.d.cat.c; })
+        .style("stroke-width", function (q) { return q.done ? 0 : 1.6; })
+        .style("stroke-dasharray", function (q) { return q.done ? null : "3 2.2"; });
+      if (r >= 9) sel.filter(function (q) { return q.done; }).append("text").attr("text-anchor", "middle").attr("dy", "0.36em")
+        .style("font-size", Math.round(r * 0.95) + "px").style("font-weight", 700).style("fill", "var(--bg)").style("opacity", 0.85).text("€");
+      function pos(i) { return [gridX + r + (i % cols) * step, gridTop + r + Math.floor(i / cols) * step]; }
+      var slot = [px - 46 + 46, 6 + 15];
+      R.enter(sel, phase,
+        function (s) { s.attr("transform", "translate(" + slot[0] + "," + slot[1] + ") scale(0.2)").style("opacity", 0); },
+        function (s) {
+          s.attr("transform", function (q, i) { var p = pos(i); return "translate(" + p[0] + "," + p[1] + ")"; }).style("opacity", 1);
+          if (s.delay) s.delay(function (q, i) { return i * 14; }).duration(520);
+        });
+      sel.append("rect").attr("class", "hit").attr("x", -r).attr("y", -r).attr("width", step).attr("height", step)
+        .on("pointerenter", function (ev, q) {
+          var d = q.d, i = coins.indexOf(q), p = pos(i);
+          var rowsT = d.cat.rest ? [] : [["Spesa", mln(d.eur) + " €"], ["Realizzato", f0(d.real * 100) + "%"]];
+          d.cat.rest && rowsT.push(["Importo", mln(d.eur) + " €"]);
+          c.tip.show(R.tipHTML({ title: d.cat.short, value: f0(d.coins), unit: "euro su 100", rows: rowsT, note: d.refs.length ? d.refs.join("; ") : null }), p[0], p[1] + 36);
+          setHL(d.cat);
+        })
+        .on("pointerleave", function (ev) { if (ev.pointerType === "mouse") { c.tip.hide(); setHL(null); } });
+      c.sel = sel;
+    }
+    function setHL(cat) {
+      hl = cat;
+      CITIES.forEach(function (c) { if (c.sel) c.sel.style("opacity", function (q) { return !hl || q.d.cat === hl ? 1 : 0.18; }); });
+      keyBtns.attr("aria-pressed", function (k) { return k === hl ? "true" : "false"; });
+    }
+
+    // legenda con importi per città
+    var keys = d3.select("#keys");
+    keys.append("div").attr("class", "hd").style("display", "grid").style("grid-template-columns", "22px 1fr auto auto").style("gap", "10px").style("padding", "0 6px")
+      .html("<span></span><span>Voce di spesa</span><span class='n'>Roma</span><span class='n'>Bologna</span>");
+    var keyBtns = keys.selectAll("button").data(CATS).join("button").attr("type", "button")
+      .on("pointerenter", function (ev, k) { if (ev.pointerType === "mouse") setHL(k); })
+      .on("pointerleave", function (ev) { if (ev.pointerType === "mouse") setHL(null); })
+      .on("click", function (ev, k) { setHL(hl === k ? null : k); });
+    keyBtns.html(function (k) {
+      var sw = k.rest ? "background:var(--grey-5)" : "background:" + k.c;
+      var cell = function (c) { var d = c.cats.filter(function (q) { return q.cat === k; })[0]; return "<span class='n'><b>" + f0(d.coins) + " €</b>" + (k.rest ? "" : " · " + f0(d.real * 100) + "%") + "</span>"; };
+      return "<i class='coin-k' style='" + sw + "'></i><span>" + k.short + "</span>" + cell(roma) + cell(bo);
+    });
+    keys.append("div").attr("class", "hd").style("padding", "0 6px").text("Euro su 100 incassati e quota di interventi realizzati");
+
+    R.responsive(document.getElementById("cities"), function (W, phase) {
+      cityDivs.each(function (c) { drawCity(this, c, Math.floor(this.getBoundingClientRect().width), phase); });
+      setHL(hl);
+    });
+  }).catch(function (e) { R.fail("#cities", e); });
+})();
+</script>
+</body>
+</html>

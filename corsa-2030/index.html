@@ -34,7 +34,7 @@
 <body>
 <main class="radar">
   <header>
-    <h1 class="r-title">Morti sulle strade, per l'obiettivo 2030 l'Italia dovrebbe correre il doppio</h1>
+    <h1 class="r-title" id="title">Morti sulle strade, per l'obiettivo 2030 serve un calo dell'11% l'anno: più del doppio di quello del 2025</h1>
     <p class="r-sub">Morti entro 30 giorni in incidenti stradali in Italia, 2010-2025, e percorso per dimezzarli entro il 2030 rispetto al 2019. Valori assoluti</p>
   </header>
 
@@ -87,6 +87,11 @@
     var avgRate = 1 - Math.pow(last / base, 1 / (YL - Y0));  // media annua 2019-2025
     var path = d3.range(Y0, YT + 1).map(function (y) { return { y: y, m: base * Math.pow(1 - euRate, y - Y0) }; });
     var t2024 = tappe.filter(function (t) { return t.y === 2024; })[0];
+
+    // ---------- titolo dai dati ----------
+    var ratio = need / lastRate;
+    d3.select("#title").text("Morti sulle strade, per l'obiettivo " + YT + " serve un calo " + (/^(8|11|18)$|^8\d$/.test(f0(need * 100)) ? "dell'" : "del ") + f0(need * 100) + "% l'anno: " +
+      (ratio >= 2.05 ? "più del doppio di" : ratio >= 1.95 ? "il doppio di" : ratio > 1.05 ? "più di" : "in linea con") + " quello del " + YL);
 
     // ---------- big number ----------
     var bigNum = d3.select("#big-num");
