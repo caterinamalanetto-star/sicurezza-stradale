@@ -183,6 +183,7 @@
           p.select(".legs").style("fill", focus ? (correct ? "var(--grey-3)" : "var(--red-5)") : "var(--grey-3)");
         });
         car.acc.selectAll("*").remove();
+        car.g.selectAll(".belt").remove();
         var s = SEATS[mode.seat];
         if (mode.k === "kids") {
           if (good) car.acc.append("path").attr("d", "M" + (s[0] + 1.5) + "," + (s[1] - 5.5) + " h-6.5 q-2,0 -2,2 v7 q0,2 2,2 h6.5").style("fill", "none")
@@ -192,12 +193,12 @@
             .style("fill", "var(--red)").style("stroke", "var(--bg)").style("stroke-width", 0.5).call(pop, dur, car.i);
         } else {
           if (good) {
-            // cintura vista dall'alto: fascia in diagonale dalla spalla lato portiera al fianco interno, con la fibbia
-            var o = s[1] < 15 ? -1 : 1, X = s[0], Y = s[1];
-            var pth = "M" + (X - 3.8) + "," + (Y + o * 5.4) + " L" + (X + 4.4) + "," + (Y - o * 4.4);
-            car.acc.append("path").attr("d", pth).style("stroke", "var(--bg)").style("stroke-width", 3.6).style("stroke-linecap", "round").call(draw, dur, car.i);
-            car.acc.append("path").attr("d", pth).style("stroke", "var(--blue)").style("stroke-width", 2.2).style("stroke-linecap", "round").call(draw, dur, car.i);
-            car.acc.append("rect").attr("x", X + 3.4).attr("y", Y - o * 4.4 - 1.4).attr("width", 2.8).attr("height", 2.8).attr("rx", 0.6)
+            // cintura vista dall'alto: fascia dalla spalla lato portiera al fianco interno, disegnata sotto la testa
+            var o = s[1] < 15 ? -1 : 1, pp = car.people[mode.seat];
+            var pth = "M" + (-3.6) + "," + (o * 5.6) + " L" + 4.6 + "," + (-o * 3.8);
+            pp.insert("path", ".head").attr("class", "belt").attr("d", pth).style("stroke", "var(--bg)").style("stroke-width", 3.4).style("stroke-linecap", "round").call(draw, dur, car.i);
+            pp.insert("path", ".head").attr("class", "belt").attr("d", pth).style("stroke", "var(--blue)").style("stroke-width", 2).style("stroke-linecap", "round").call(draw, dur, car.i);
+            pp.insert("rect", ".head").attr("class", "belt").attr("x", 3.6).attr("y", -o * 3.8 - 1.3).attr("width", 2.6).attr("height", 2.6).attr("rx", 0.6)
               .style("fill", "var(--grey-1)").style("stroke", "var(--bg)").style("stroke-width", 0.5).call(pop, dur, car.i);
           }
         }
