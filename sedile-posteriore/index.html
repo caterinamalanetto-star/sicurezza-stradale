@@ -109,6 +109,7 @@
     function person(g, x, y, small) {
       var s = small ? 0.72 : 1;
       var p = g.append("g").attr("transform", "translate(" + x + "," + y + ") scale(" + s + ")");
+      p.append("rect").attr("x", 0.4).attr("y", -3.2).attr("width", 6.2).attr("height", 6.4).attr("rx", 2.4).attr("class", "legs");
       p.append("ellipse").attr("cx", -2.2).attr("rx", 3.1).attr("ry", 5.8).attr("class", "shoulders");
       p.append("circle").attr("r", 3.1).attr("class", "head");
       return p;
@@ -179,6 +180,7 @@
           p.select(".head").style("fill", focus ? (correct ? "var(--grey-1)" : "var(--red)") : "var(--grey-2)")
             .style("stroke", focus && !correct ? "var(--bg)" : "none").style("stroke-width", 0.8);
           p.select(".shoulders").style("fill", focus ? (correct ? "var(--grey-2)" : "var(--red-4)") : "var(--grey-3)");
+          p.select(".legs").style("fill", focus ? (correct ? "var(--grey-3)" : "var(--red-5)") : "var(--grey-3)");
         });
         car.acc.selectAll("*").remove();
         var s = SEATS[mode.seat];
@@ -189,8 +191,15 @@
           if (good) car.acc.append("rect").attr("x", s[0] + 2.4).attr("y", s[1] + 1.2).attr("width", 2.6).attr("height", 4.2).attr("rx", 0.6)
             .style("fill", "var(--red)").style("stroke", "var(--bg)").style("stroke-width", 0.5).call(pop, dur, car.i);
         } else {
-          if (good) car.acc.append("line").attr("x1", s[0] - 5).attr("y1", s[1] - 5).attr("x2", s[0] + 1.5).attr("y2", s[1] + 5)
-            .style("stroke", "var(--blue)").style("stroke-width", 1.8).style("stroke-linecap", "round").call(draw, dur, car.i);
+          if (good) {
+            // cintura vista dall'alto: fascia in diagonale dalla spalla lato portiera al fianco interno, con la fibbia
+            var o = s[1] < 15 ? -1 : 1, X = s[0], Y = s[1];
+            var pth = "M" + (X - 3.8) + "," + (Y + o * 5.4) + " L" + (X + 4.4) + "," + (Y - o * 4.4);
+            car.acc.append("path").attr("d", pth).style("stroke", "var(--bg)").style("stroke-width", 3.6).style("stroke-linecap", "round").call(draw, dur, car.i);
+            car.acc.append("path").attr("d", pth).style("stroke", "var(--blue)").style("stroke-width", 2.2).style("stroke-linecap", "round").call(draw, dur, car.i);
+            car.acc.append("rect").attr("x", X + 3.4).attr("y", Y - o * 4.4 - 1.4).attr("width", 2.8).attr("height", 2.8).attr("rx", 0.6)
+              .style("fill", "var(--grey-1)").style("stroke", "var(--bg)").style("stroke-width", 0.5).call(pop, dur, car.i);
+          }
         }
       });
       // conteggio
