@@ -1,0 +1,108 @@
+Provincia;Regione;Morti 2019;Morti 2023;Morti 2024;Morti 2025;Incidenti 2019;Incidenti 2025
+Agrigento;Sicilia;19;10;10;17;541;651
+Alessandria;Piemonte;27;17;19;25;1211;1197
+Ancona;Marche;22;26;18;22;1655;1528
+Arezzo;Toscana;19;23;14;20;1038;932
+Ascoli Piceno;Marche;16;16;10;14;863;744
+Asti;Piemonte;16;14;20;13;506;446
+Avellino;Campania;12;21;25;10;562;627
+Bari;Puglia;59;56;53;47;3486;4107
+Barletta-Andria-Trani;Puglia;10;19;18;18;812;1044
+Belluno;Veneto;10;19;10;11;435;463
+Benevento;Campania;11;11;8;16;291;319
+Bergamo;Lombardia;42;41;49;54;2941;2916
+Biella;Piemonte;8;10;10;7;326;373
+Bologna;Emilia-Romagna;68;77;48;52;3805;4202
+Bolzano/Bozen;Trentino-Alto Adige;46;35;32;32;1694;1794
+Brescia;Lombardia;81;59;56;65;3356;3117
+Brindisi;Puglia;24;20;30;27;1096;1110
+Cagliari;Sardegna;16;28;23;20;1052;999
+Caltanissetta;Sicilia;9;13;14;11;420;556
+Campobasso;Molise;22;12;8;12;396;328
+Caserta;Campania;62;48;56;59;1398;1450
+Catania;Sicilia;42;62;46;56;2745;3241
+Catanzaro;Calabria;20;24;26;22;478;656
+Chieti;Abruzzo;25;24;28;26;831;865
+Como;Lombardia;22;20;32;26;1619;1485
+Cosenza;Calabria;37;36;37;32;898;1155
+Cremona;Lombardia;22;10;26;23;1093;1015
+Crotone;Calabria;13;10;9;5;261;355
+Cuneo;Piemonte;40;32;34;37;1258;1247
+Enna;Sicilia;6;8;6;6;202;211
+Fermo;Marche;10;4;13;2;525;496
+Ferrara;Emilia-Romagna;33;22;29;25;1129;1146
+Firenze;Toscana;44;61;54;48;4899;4750
+Foggia;Puglia;45;50;54;42;1277;1441
+Forlì-Cesena;Emilia-Romagna;43;19;30;22;1615;1515
+Frosinone;Lazio;32;32;32;39;1000;1196
+Genova;Liguria;33;21;25;33;4897;4682
+Gorizia;Friuli-Venezia Giulia;10;9;4;10;417;460
+Grosseto;Toscana;14;16;10;14;834;815
+Imperia;Liguria;11;13;11;8;1045;992
+Isernia;Molise;6;4;4;3;159;160
+L'Aquila;Abruzzo;23;15;25;23;629;679
+La Spezia;Liguria;8;7;11;13;829;668
+Latina;Lazio;38;56;55;41;1433;1933
+Lecce;Puglia;42;41;43;29;1793;1910
+Lecco;Lombardia;16;18;11;11;901;835
+Livorno;Toscana;22;20;18;26;1624;1698
+Lodi;Lombardia;9;6;8;6;461;457
+Lucca;Toscana;30;19;24;20;1809;1704
+Macerata;Marche;27;14;14;28;1072;990
+Mantova;Lombardia;33;19;27;19;1088;966
+Massa-Carrara;Toscana;14;10;12;10;804;780
+Matera;Basilicata;13;10;10;13;387;433
+Messina;Sicilia;26;30;41;35;1520;1459
+Milano;Lombardia;106;120;90;71;13607;13466
+Modena;Emilia-Romagna;57;51;41;45;2631;2797
+Monza e della Brianza;Lombardia;26;13;20;14;2694;2542
+Napoli;Campania;87;88;111;91;5313;6212
+Novara;Piemonte;19;11;14;21;1065;1036
+Nuoro;Sardegna;16;23;19;22;350;417
+Oristano;Sardegna;5;5;9;9;289;277
+Padova;Veneto;69;38;49;49;2830;2662
+Palermo;Sicilia;39;53;55;59;2622;2851
+Parma;Emilia-Romagna;33;24;24;21;1495;1426
+Pavia;Lombardia;35;30;32;29;1714;1283
+Perugia;Umbria;35;37;48;22;1682;1693
+Pesaro e Urbino;Marche;24;29;17;19;1284;1334
+Pescara;Abruzzo;13;16;13;14;846;1041
+Piacenza;Emilia-Romagna;22;21;22;31;1041;1078
+Pisa;Toscana;21;28;22;23;1608;1733
+Pistoia;Toscana;13;10;11;10;992;951
+Pordenone;Friuli-Venezia Giulia;11;13;15;18;681;783
+Potenza;Basilicata;16;17;22;26;516;565
+Prato;Toscana;12;4;10;2;1078;977
+Ragusa;Sicilia;25;16;19;15;710;814
+Ravenna;Emilia-Romagna;42;28;38;29;1620;1710
+Reggio Calabria;Calabria;25;30;19;15;939;1103
+Reggio nell'Emilia;Emilia-Romagna;30;26;25;25;1731;1750
+Rieti;Lazio;12;17;15;13;344;354
+Rimini;Emilia-Romagna;24;11;16;16;1700;1707
+Roma;Lazio;193;223;196;200;15401;17778
+Rovigo;Veneto;16;14;11;17;634;589
+Salerno;Campania;51;52;61;68;2494;2784
+Sassari;Sardegna;17;26;34;22;1390;1409
+Savona;Liguria;12;14;15;16;1278;1321
+Siena;Toscana;20;11;13;10;839;799
+Siracusa;Sicilia;21;21;25;29;941;879
+Sondrio;Lombardia;6;14;6;7;427;406
+Sud Sardegna;Sardegna;17;28;28;27;552;522
+Taranto;Puglia;27;46;43;27;1215;1637
+Teramo;Abruzzo;17;17;20;13;854;893
+Terni;Umbria;16;8;14;14;624;659
+Torino;Piemonte;97;69;63;80;5509;5655
+Trapani;Sicilia;23;28;24;15;1001;998
+Trento;Trentino-Alto Adige;25;36;38;21;1375;1278
+Treviso;Veneto;56;54;62;33;2166;1810
+Trieste;Friuli-Venezia Giulia;15;7;13;11;919;954
+Udine;Friuli-Venezia Giulia;36;27;41;34;1304;1314
+Valle d'Aosta/Vallée d'Aoste;Valle d'Aosta;4;5;7;9;313;329
+Varese;Lombardia;40;27;26;22;2659;2234
+Venezia;Veneto;67;77;48;47;2467;2319
+Verbano-Cusio-Ossola;Piemonte;8;8;1;8;376;382
+Vercelli;Piemonte;17;17;10;7;395;422
+Verona;Veneto;70;64;60;52;3069;2870
+Vibo Valentia;Calabria;9;9;5;4;195;234
+Vicenza;Veneto;48;43;29;38;2256;2089
+Viterbo;Lazio;20;18;21;23;732;783

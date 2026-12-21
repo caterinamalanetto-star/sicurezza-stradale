@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cinture, seggiolini e telefono: come guidano gli italiani rispetto all'Europa – Radar QN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<style>
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 20px 0 0; }
+  .tabs button { font: 500 13px/1 var(--sans); color: var(--ink); background: none; border: 1px solid var(--rule); border-radius: 999px; padding: 8px 12px; cursor: pointer; }
+  .tabs button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .r-toggle { display: inline-flex; gap: 0; border: 1px solid var(--rule); border-radius: 999px; padding: 2px; }
+  .r-toggle button { font: 600 13px/1 var(--sans); color: var(--ink-2); background: none; border: 0; border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+  .r-toggle button[aria-pressed="true"] { background: var(--blue); color: #fff; }
+  .tabs button:focus-visible, .r-toggle button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .lotbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 14px 0 0; }
+  .count { font-size: 15px; line-height: 1.35; }
+  .count b { font-size: 26px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .lot { margin: 10px 0 0; }
+  .lot svg { display: block; overflow: visible; }
+  .lot-key { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--ink-2); margin: 8px 0 0; }
+  .lot-key span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .row-label { font-size: 13px; fill: var(--ink); }
+  .row-label--sub { font-size: 11px; fill: var(--ink-2); }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title" id="title">Sul sedile posteriore la cintura la allaccia un passeggero su quattro</h1>
+    <p class="r-sub">Comportamenti di guida osservati su strada in Italia e nella media dei Paesi Ue. Anno 2025, valori percentuali</p>
+  </header>
+
+  <div class="r-big" id="big" aria-hidden="true">
+    <span class="r-big__num" id="big-num">&nbsp;</span>
+    <span class="r-big__label" id="big-label"></span>
+  </div>
+
+  <div class="tabs" id="tabs" role="group" aria-label="Che cosa guardare"></div>
+
+  <div class="lotbar">
+    <p class="count" id="count" aria-live="polite"></p>
+    <div class="r-toggle" role="group" aria-label="Paese">
+      <button type="button" data-k="it" aria-pressed="true">Italia</button>
+      <button type="button" data-k="ue" aria-pressed="false">Media Ue</button>
+    </div>
+  </div>
+  <figure class="lot" id="lot" aria-hidden="true"></figure>
+  <div class="lot-key" id="lot-key"></div>
+
+  <figure class="r-chart" id="chart">
+    <p class="r-chart__head">L'Italia e l'Europa a confronto</p>
+    <p class="r-chart__sub">Quota di persone osservate che rispettano la regola, %</p>
+  </figure>
+  <div class="r-key">
+    <span><i class="sw" style="background:var(--blue);border-radius:50%"></i>Italia</span>
+    <span><i class="sw" style="background:var(--grey-3);border-radius:50%"></i>Media Ue</span>
+  </div>
+
+  <p class="r-note" id="nota"></p>
+
+  <footer class="r-foot">
+    <span>Fonte: Commissione europea, Monitoring Road Safety Progress in the EU – Italy, SWD(2026) 47, tab. 16.7 (progetti Baseline e Trendline)</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var R = Radar, fmt = R.fmt;
+  var f0 = function (v) { return fmt(v, 0); }, f1 = function (v) { return fmt(v, 1); };
+
+  R.loadCSV("../data/comportamenti-italia-ue-2025.csv").then(function (rows) {
+    var D = {}; rows.forEach(function (r) { D[r["Indicatore"]] = { it: R.num(r["Italia"]), ue: R.num(r["Ue"]), nota: r["Nota"], k: r["Indicatore"] }; });
+    var rear = D["Cintura allacciata sui sedili posteriori"], front = D["Cintura allacciata sui sedili anteriori"], kids = D["Bambini sul seggiolino"], phone = D["Conducenti senza telefono in mano"];
+    var N = 20;
+    var MODES = [
+      { k: "rear", tab: "Cintura dietro", d: rear, seat: "rr", who: "passeggeri sul sedile posteriore", ok: "con la cintura", inv: false },
+      { k: "front", tab: "Cintura davanti", d: front, seat: "fr", who: "passeggeri e conducenti davanti", ok: "con la cintura", inv: false },
+      { k: "kids", tab: "Bambini sul seggiolino", d: kids, seat: "rl", who: "bambini in auto", ok: "sul seggiolino", inv: false },
+      { k: "phone", tab: "Telefono in mano", d: phone, seat: "fl", who: "conducenti", ok: "con il telefono in mano", inv: true }
+    ];
+    var mode = MODES[0], country = "it";
+
+    // big number e titolo dai dati
+    var oneIn = Math.round(100 / rear.it);
+    var words = { 2: "due", 3: "tre", 4: "quattro", 5: "cinque" };
+    d3.select("#title").text("Sul sedile posteriore la cintura la allaccia un passeggero su " + (words[oneIn] || oneIn));
+    d3.select("#big-label").text("dei passeggeri seduti dietro allaccia la cintura in Italia. Nella media dei Paesi Ue sono il " + f1(rear.ue) + "%");
+    var bigNum = d3.select("#big-num"), pf = function (v) { return f1(v) + "%"; };
+    if (R.reduced) bigNum.text(pf(rear.it));
+    else { bigNum.text(pf(0)); R.onFirstView(document.getElementById("big"), function () { R.countUp(bigNum, rear.it, pf, "play"); }); }
+    d3.select("#nota").text("Dati delle campagne di osservazione su strada dei progetti europei Baseline e Trendline riportati dalla Commissione europea; per le cinture, in Italia rilevazioni nei soli giorni feriali. " +
+      "Nel parcheggio ogni auto rappresenta il 5% delle persone osservate: le quote sono arrotondate al numero di auto più vicino. In Italia il casco per chi va in bicicletta non è obbligatorio.");
+
+    // ordine pseudocasuale fisso delle auto
+    var perm = d3.range(N).map(function (i) { return { i: i, r: ((i * 7919) % 97) / 97 }; }).sort(function (a, b) { return a.r - b.r; }).map(function (d) { return d.i; });
+    var rank = []; perm.forEach(function (carIdx, k) { rank[carIdx] = k; });
+
+    // ---------- auto vista dall'alto, muso a destra, 64 x 30 ----------
+    var SEATS = { fl: [36, 8.5], fr: [36, 21.5], rl: [21, 8.5], rr: [21, 21.5] };
+    function person(g, x, y, small) {
+      var s = small ? 0.72 : 1;
+      var p = g.append("g").attr("transform", "translate(" + x + "," + y + ") scale(" + s + ")");
+      p.append("ellipse").attr("cx", -2.2).attr("rx", 3.1).attr("ry", 5.8).attr("class", "shoulders");
+      p.append("circle").attr("r", 3.1).attr("class", "head");
+      return p;
+    }
+    function drawCar(g, i) {
+      var c = g.append("g").attr("class", "car");
+      c.append("rect").attr("x", 0).attr("y", 0).attr("width", 64).attr("height", 30).attr("rx", 9).style("fill", "var(--grey-3)");
+      c.append("rect").attr("x", 9).attr("y", 3).attr("width", 37).attr("height", 24).attr("rx", 5).style("fill", "var(--grey-5)");
+      c.append("path").attr("d", "M47,4 Q52,15 47,26 L44,25 Q47,15 44,5 Z").style("fill", "#b3dcfd").style("opacity", 0.9);
+      c.append("path").attr("d", "M8,5 Q5,15 8,25 L10,24 Q8,15 10,6 Z").style("fill", "#b3dcfd").style("opacity", 0.9);
+      c.append("rect").attr("x", 60.5).attr("y", 3.5).attr("width", 2.5).attr("height", 5).attr("rx", 1).style("fill", "#ffd36b");
+      c.append("rect").attr("x", 60.5).attr("y", 21.5).attr("width", 2.5).attr("height", 5).attr("rx", 1).style("fill", "#ffd36b");
+      c.append("rect").attr("x", 1).attr("y", 4).attr("width", 2).attr("height", 4).style("fill", "#e63633");
+      c.append("rect").attr("x", 1).attr("y", 22).attr("width", 2).attr("height", 4).style("fill", "#e63633");
+      // sedili
+      Object.keys(SEATS).forEach(function (k) {
+        var s = SEATS[k];
+        c.append("rect").attr("x", s[0] - 6.5).attr("y", s[1] - 5.5).attr("width", 9).attr("height", 11).attr("rx", 2.5).style("fill", "var(--grey-4)");
+      });
+      // volante
+      c.append("rect").attr("x", 41).attr("y", 4.5).attr("width", 1.6).attr("height", 8).attr("rx", 0.8).style("fill", "var(--grey-1)");
+      c.append("rect").attr("x", 42).attr("y", -1.6).attr("width", 4).attr("height", 2.4).attr("rx", 1).style("fill", "var(--grey-2)");
+      c.append("rect").attr("x", 42).attr("y", 29.2).attr("width", 4).attr("height", 2.4).attr("rx", 1).style("fill", "var(--grey-2)");
+      // persone (tutte presenti, quella osservata in evidenza)
+      var people = {};
+      Object.keys(SEATS).forEach(function (k) { people[k] = person(c, SEATS[k][0], SEATS[k][1], false); });
+      // accessori per l'occupante osservato
+      var acc = c.append("g").attr("class", "acc");
+      return { g: c, people: people, acc: acc, i: i };
+    }
+
+    var lotHost = d3.select("#lot"), cars = [], lastLotW = 0;
+    function buildLot(W) {
+      var narrow = R.isNarrow(W);
+      var cols = narrow ? 4 : 5, rowsN = Math.ceil(N / cols);
+      var cellW = W / cols, scale = Math.min(1.9, (cellW - 18) / 64), cellH = 30 * scale + (narrow ? 20 : 26);
+      var H = rowsN * cellH + 6;
+      lotHost.select("svg").remove();
+      var svg = lotHost.append("svg").attr("width", W).attr("height", H);
+      // asfalto e strisce del parcheggio
+      svg.append("rect").attr("width", W).attr("height", H).attr("rx", 4).style("fill", "var(--grey-5)").style("opacity", 0.55);
+      for (var r = 0; r < rowsN; r++) for (var c = 0; c <= cols; c++) {
+        svg.append("line").attr("x1", c * cellW).attr("x2", c * cellW).attr("y1", r * cellH + 4).attr("y2", (r + 1) * cellH - 4)
+          .style("stroke", "var(--bg)").style("stroke-width", 2);
+      }
+      cars = d3.range(N).map(function (i) {
+        var col = i % cols, row = Math.floor(i / cols);
+        var g = svg.append("g").attr("transform", "translate(" + (col * cellW + (cellW - 64 * scale) / 2) + "," + (row * cellH + (cellH - 30 * scale) / 2) + ") scale(" + scale + ")");
+        return drawCar(g, i);
+      });
+      lastLotW = W;
+      paint(false);
+    }
+
+    function paint(animate) {
+      var share = country === "it" ? mode.d.it : mode.d.ue;
+      var val = mode.inv ? 100 - share : share;           // per il telefono: chi lo ha in mano
+      var k = Math.round(val / 100 * N);
+      var dur = animate && !R.reduced ? 450 : 0;
+      cars.forEach(function (car) {
+        var good = rank[car.i] < k;                        // auto con il comportamento "da contare"
+        var correct = mode.inv ? !good : good;             // rispetta la regola?
+        Object.keys(car.people).forEach(function (s) {
+          var p = car.people[s], focus = s === mode.seat;
+          p.transition().duration(dur).style("opacity", focus ? 1 : 0.28);
+          var small = focus && mode.k === "kids";
+          p.attr("transform", "translate(" + SEATS[s][0] + "," + SEATS[s][1] + ") scale(" + (small ? 0.72 : 1) + ")");
+          p.select(".head").style("fill", focus ? (correct ? "var(--grey-1)" : "var(--red)") : "var(--grey-2)")
+            .style("stroke", focus && !correct ? "var(--bg)" : "none").style("stroke-width", 0.8);
+          p.select(".shoulders").style("fill", focus ? (correct ? "var(--grey-2)" : "var(--red-4)") : "var(--grey-3)");
+        });
+        car.acc.selectAll("*").remove();
+        var s = SEATS[mode.seat];
+        if (mode.k === "kids") {
+          if (good) car.acc.append("path").attr("d", "M" + (s[0] + 1.5) + "," + (s[1] - 5.5) + " h-6.5 q-2,0 -2,2 v7 q0,2 2,2 h6.5").style("fill", "none")
+            .style("stroke", "var(--blue)").style("stroke-width", 1.8).style("stroke-linecap", "round").call(draw, dur, car.i);
+        } else if (mode.k === "phone") {
+          if (good) car.acc.append("rect").attr("x", s[0] + 2.4).attr("y", s[1] + 1.2).attr("width", 2.6).attr("height", 4.2).attr("rx", 0.6)
+            .style("fill", "var(--red)").style("stroke", "var(--bg)").style("stroke-width", 0.5).call(pop, dur, car.i);
+        } else {
+          if (good) car.acc.append("line").attr("x1", s[0] - 5).attr("y1", s[1] - 5).attr("x2", s[0] + 1.5).attr("y2", s[1] + 5)
+            .style("stroke", "var(--blue)").style("stroke-width", 1.8).style("stroke-linecap", "round").call(draw, dur, car.i);
+        }
+      });
+      // conteggio
+      var nOk = mode.inv ? N - k : k;
+      d3.select("#count").html("<b>" + f0(mode.inv ? k : nOk) + " auto su " + N + "</b><br>" + (country === "it" ? "In Italia" : "Nella media Ue") + ": " +
+        f1(mode.inv ? 100 - share : share) + "% dei " + mode.who + " " + mode.ok);
+      var key = d3.select("#lot-key").html("");
+      if (mode.k === "phone") {
+        key.append("span").html('<i class="dot" style="background:var(--red)"></i>Conducente con il telefono in mano');
+        key.append("span").html('<i class="dot" style="background:var(--grey-1)"></i>Senza telefono');
+      } else {
+        key.append("span").html('<i class="dot" style="background:var(--grey-1);box-shadow:inset 0 0 0 0 transparent"></i>' + (mode.k === "kids" ? "Sul seggiolino" : "Cintura allacciata"));
+        key.append("span").html('<i class="dot" style="background:var(--red)"></i>' + (mode.k === "kids" ? "Senza seggiolino" : "Senza cintura"));
+      }
+      R.scheduleHeight();
+    }
+    function draw(sel, dur, i) {
+      if (!dur) return;
+      var n = sel.node(), L = n.getTotalLength ? n.getTotalLength() : 14;
+      sel.attr("stroke-dasharray", L + " " + L).attr("stroke-dashoffset", L).transition().delay(rank[i] * 35).duration(dur).attr("stroke-dashoffset", 0);
+    }
+    function pop(sel, dur, i) {
+      if (!dur) return;
+      sel.style("opacity", 0).transition().delay(rank[i] * 35).duration(dur).style("opacity", 1);
+    }
+
+    // tabs e toggle
+    var tabs = d3.select("#tabs").selectAll("button").data(MODES).join("button").attr("type", "button").text(function (d) { return d.tab; })
+      .on("click", function (ev, d) { setMode(d); });
+    function setMode(d) {
+      mode = d;
+      tabs.attr("aria-pressed", function (q) { return q === mode ? "true" : "false"; });
+      paint(true);
+      if (highlightRow) highlightRow(mode.d.k);
+    }
+    d3.selectAll(".r-toggle button").on("click", function () {
+      country = this.getAttribute("data-k");
+      d3.selectAll(".r-toggle button").attr("aria-pressed", function () { return this.getAttribute("data-k") === country ? "true" : "false"; });
+      paint(true);
+    });
+
+    // ---------- confronto a manubrio ----------
+    var list = rows.map(function (r) { return D[r["Indicatore"]]; });
+    var maxGap = list.slice().sort(function (a, b) { return (b.ue - b.it) - (a.ue - a.it); })[0];
+    var host = document.getElementById("chart"), tip = R.tooltip(host), highlightRow = null;
+    R.dismissOutside(host, function () { tip.hide(); });
+    function drawDb(W, phase) {
+      var narrow = R.isNarrow(W);
+      var labW = narrow ? 0 : 230, rowH = narrow ? 52 : 36;
+      var m = { top: 18, right: 16, bottom: 4, left: labW }, w = W - m.left - m.right, H = m.top + m.bottom + rowH * list.length;
+      var x = d3.scaleLinear().domain([0, 100]).range([0, w]);
+      d3.select(host).select("svg").remove();
+      var svg = d3.select(host).insert("svg", ".r-tip").attr("width", W).attr("height", H).attr("role", "img")
+        .attr("aria-label", "Confronto Italia e media Ue su sei comportamenti di guida. Il divario più grande riguarda: " + maxGap.k.toLowerCase() + ", " + f1(maxGap.it) + "% in Italia contro " + f1(maxGap.ue) + "%.");
+      var g = svg.append("g").attr("transform", "translate(" + m.left + "," + m.top + ")");
+      g.append("g").attr("class", "grid").selectAll("line").data([0, 25, 50, 75, 100]).join("line").attr("x1", x).attr("x2", x).attr("y1", -4).attr("y2", rowH * list.length);
+      g.append("g").selectAll("text").data([0, 50, 100]).join("text").attr("class", "tick-label").attr("x", x).attr("y", -6).attr("text-anchor", "middle").text(function (d) { return d + "%"; });
+      var rowsG = g.selectAll("g.row").data(list).join("g").attr("class", "row mark").attr("transform", function (d, i) { return "translate(0," + i * rowH + ")"; });
+      var cy = narrow ? 34 : rowH / 2;
+      rowsG.append("text").attr("class", "row-label").attr("x", narrow ? 0 : -12).attr("y", narrow ? 14 : cy).attr("dy", narrow ? 0 : "0.35em")
+        .attr("text-anchor", narrow ? "start" : "end").text(function (d) { return d.k; });
+      var seg = rowsG.append("line").attr("y1", cy).attr("y2", cy).style("stroke", function (d) { return d === maxGap ? "var(--red)" : "var(--grey-4)"; }).style("stroke-width", 3).style("stroke-linecap", "round");
+      var dUe = rowsG.append("circle").attr("cy", cy).attr("r", 6).style("fill", "var(--grey-3)");
+      var dIt = rowsG.append("circle").attr("cy", cy).attr("r", 6.5).style("fill", "var(--blue)").style("stroke", "var(--bg)").style("stroke-width", 1.5);
+      R.enter(seg, phase, function (s) { s.attr("x1", function (d) { return x(d.ue); }).attr("x2", function (d) { return x(d.ue); }); },
+        function (s) { s.attr("x1", function (d) { return x(d.it); }).attr("x2", function (d) { return x(d.ue); }); });
+      dUe.attr("cx", function (d) { return x(d.ue); });
+      R.enter(dIt, phase, function (s) { s.attr("cx", function (d) { return x(d.ue); }); }, function (s) { s.attr("cx", function (d) { return x(d.it); }); });
+      var lab = rowsG.append("text").attr("class", "val-label").attr("y", cy).attr("dy", "0.35em")
+        .attr("x", function (d) { return d.it < d.ue ? x(d.it) - 11 : x(d.it) + 11; }).attr("text-anchor", function (d) { return d.it < d.ue ? "end" : "start"; })
+        .style("fill", function (d) { return d === maxGap ? "var(--red)" : "var(--blue)"; }).text(function (d) { return f1(d.it); });
+      rowsG.append("rect").attr("class", "hit").attr("x", -labW).attr("width", W).attr("height", rowH)
+        .on("pointerenter", function (ev, d) {
+          var i = list.indexOf(d);
+          tip.show(R.tipHTML({ title: d.k, value: f1(d.it) + "%", unit: "in Italia", rows: [["Media Ue", f1(d.ue) + "%"], ["Differenza", fmt(d.it - d.ue, 1) + " punti"]], note: d.nota || null }),
+            x(d.it) + m.left, i * rowH + m.top + cy);
+        })
+        .on("pointerleave", function (ev) { if (ev.pointerType === "mouse") tip.hide(); })
+        .on("click", function (ev, d) { var md = MODES.filter(function (q) { return q.d === d; })[0]; if (md) setMode(md); });
+      highlightRow = function (k) { rowsG.classed("is-dimmed", function (d) { return d.k !== k && MODES.some(function (q) { return q.d.k === k; }); }); };
+      highlightRow(mode.d.k);
+    }
+
+    R.responsive(host, function (W, phase) {
+      var lw = Math.floor(document.getElementById("lot").getBoundingClientRect().width);
+      if (lw !== lastLotW) buildLot(lw);
+      drawDb(W, phase);
+    });
+    setMode(MODES[0]);
+  }).catch(function (e) { R.fail("#lot", e); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La corsa verso il 2030: i morti sulle strade e l'obiettivo europeo – Radar QN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<style>
+  .race { margin: 26px 0 0; }
+  #chart { margin-top: 18px; }
+  .race svg { display: block; overflow: visible; }
+  .race .lane-label { font-size: 12px; fill: var(--ink-2); }
+  .race .lane-value { font-size: 13px; font-weight: 600; fill: var(--ink); }
+  .race .tick-year { font-size: 11px; fill: var(--ink-2); }
+  .ctrl { margin: 26px 0 0; padding: 14px 0 0; border-top: 1px solid var(--rule); }
+  .ctrl__head { font-size: 14px; font-weight: 600; margin: 0 0 4px; }
+  .ctrl__row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .ctrl input[type=range] { flex: 1 1 220px; accent-color: var(--blue); height: 28px; }
+  .ctrl__val { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 92px; letter-spacing: -0.01em; }
+  .ctrl__presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+  .ctrl__presets button { font: 500 12px/1 var(--sans); color: var(--ink); background: none; border: 1px solid var(--rule); border-radius: 999px; padding: 7px 11px; cursor: pointer; }
+  .ctrl__presets button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .ctrl__presets button:focus-visible, .ctrl input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .verdict { font-size: 15px; line-height: 1.45; margin: 10px 0 0; min-height: 44px; }
+  .verdict b { font-variant-numeric: tabular-nums; }
+  .proj-label { font-size: 12px; font-weight: 600; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title">Morti sulle strade, per l'obiettivo 2030 l'Italia dovrebbe correre il doppio</h1>
+    <p class="r-sub">Morti entro 30 giorni in incidenti stradali in Italia, 2010-2025, e percorso per dimezzarli entro il 2030 rispetto al 2019. Valori assoluti</p>
+  </header>
+
+  <div class="r-big" id="big" aria-hidden="true">
+    <span class="r-big__num" id="big-num">&nbsp;</span>
+    <span class="r-big__label" id="big-label"></span>
+  </div>
+
+  <figure class="race" id="race" aria-hidden="true"></figure>
+
+  <figure class="r-chart" id="chart"></figure>
+  <div class="r-key" id="key"></div>
+
+  <section class="ctrl" aria-labelledby="ctrl-h">
+    <p class="ctrl__head" id="ctrl-h">Prova tu: con quale calo annuo, dal 2026, l'Italia arriverebbe al traguardo?</p>
+    <div class="ctrl__row">
+      <input type="range" id="rate" min="0" max="15" step="0.1" aria-describedby="verdict">
+      <span class="ctrl__val" id="rate-val"></span>
+    </div>
+    <div class="ctrl__presets" id="presets" role="group" aria-label="Ritmi di riferimento"></div>
+    <p class="verdict" id="verdict" aria-live="polite"></p>
+  </section>
+
+  <p class="r-note" id="nota"></p>
+
+  <footer class="r-foot">
+    <span>Fonte: Istat-ACI, Incidenti stradali anno 2025; Commissione europea, scheda Paese Italia SWD(2026) 47 (tappe del Piano nazionale)</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var R = Radar, fmt = R.fmt;
+  var f0 = function (v) { return fmt(v, 0); };
+  var f1 = function (v) { return fmt(v, 1); };
+
+  Promise.all([R.loadCSV("../data/serie-morti-2010-2025.csv"), R.loadCSV("../data/obiettivi-piano-nazionale.csv")]).then(function (res) {
+    var serie = res[0].map(function (r) { return { y: +r["Anno"], m: R.num(r["Morti"]) }; });
+    var tappe = res[1].map(function (r) { return { y: +r["Anno"], m: R.num(r["Morti obiettivo"]) }; });
+    var byY = {}; serie.forEach(function (d) { byY[d.y] = d.m; });
+    var Y0 = 2019, YL = d3.max(serie, function (d) { return d.y; }), YT = 2030;
+    var base = byY[Y0], last = byY[YL], prev = byY[YL - 1];
+    var target = base / 2;                                   // 1.586,5: l'Istat indica 1.587
+    var target2030 = tappe.filter(function (t) { return t.y === YT; })[0].m;
+    var euRate = 1 - Math.pow(target / base, 1 / (YT - Y0)); // ~6,1% annuo dal 2019
+    var need = 1 - Math.pow(target2030 / last, 1 / (YT - YL)); // calo annuo necessario dal 2025
+    var lastRate = 1 - last / prev;                          // calo 2025 su 2024
+    var avgRate = 1 - Math.pow(last / base, 1 / (YL - Y0));  // media annua 2019-2025
+    var path = d3.range(Y0, YT + 1).map(function (y) { return { y: y, m: base * Math.pow(1 - euRate, y - Y0) }; });
+    var t2024 = tappe.filter(function (t) { return t.y === 2024; })[0];
+
+    // ---------- big number ----------
+    var bigNum = d3.select("#big-num");
+    var pctFmt = function (v) { return "−" + f1(v) + "%"; };
+    d3.select("#big-label").text("il calo dei morti necessario ogni anno, dal " + YL + " al " + YT + ", per scendere a " + f0(target2030) +
+      " vittime. Nel " + YL + " il calo è stato del " + f1(lastRate * 100) + "%");
+    if (R.reduced) bigNum.text(pctFmt(need * 100));
+    else { bigNum.text(pctFmt(0)); R.onFirstView(document.getElementById("big"), function () { R.countUp(bigNum, need * 100, pctFmt, "play"); }); }
+
+    d3.select("#nota").text("Il percorso europeo prevede un calo costante del " + f1(euRate * 100) + "% all'anno dal 2019, per dimezzare le vittime nel 2030 (" + f0(target2030) +
+      "). Le tappe del Piano nazionale della sicurezza stradale 2030 sono quelle indicate nella scheda della Commissione europea. Nel 2020 i morti sono crollati per le restrizioni alla circolazione della pandemia. La proiezione applica lo stesso calo percentuale ogni anno dal 2026 al 2030 ed è un esercizio, non una previsione. Il calo necessario è un calcolo di Radar su dati Istat.");
+
+    // ---------- la corsa: tempo trascorso vs strada percorsa ----------
+    var timeShare = (YL - Y0) / (YT - Y0);
+    var roadShare = (base - last) / (base - target2030);
+    var raceHost = d3.select("#race");
+
+    function carSide(g, color, flip) {
+      // auto vista di lato, lunga 46, alta 20, ruote sul punto 0
+      var s = g.append("g").attr("class", "car");
+      s.append("path").attr("d", "M2,-7 Q2,-12 8,-12 L13,-12 L19,-19 Q21,-21 25,-21 L33,-21 Q37,-21 39,-18 L42,-12 Q46,-11 46,-7 L46,-4 Q46,-3 45,-3 L3,-3 Q2,-3 2,-4 Z")
+        .style("fill", color);
+      s.append("path").attr("d", "M15.5,-12.5 L20.5,-18.5 Q21.5,-19.5 23,-19.5 L27.5,-19.5 L27.5,-12.5 Z").style("fill", "var(--bg)").style("opacity", 0.85);
+      s.append("path").attr("d", "M29.5,-12.5 L29.5,-19.5 L33,-19.5 Q35.5,-19.5 36.5,-17.5 L39,-12.5 Z").style("fill", "var(--bg)").style("opacity", 0.85);
+      s.append("rect").attr("x", 43).attr("y", -10).attr("width", 3).attr("height", 2).attr("rx", 1).style("fill", "#ffd36b");
+      [12, 36].forEach(function (cx) {
+        var w = s.append("g").attr("class", "wheel").attr("transform", "translate(" + cx + ",-3)");
+        w.append("circle").attr("r", 4.6).style("fill", "var(--grey-1)");
+        w.append("circle").attr("r", 1.8).style("fill", "var(--grey-4)");
+        w.append("line").attr("x1", -3.6).attr("x2", 3.6).style("stroke", "var(--grey-4)").style("stroke-width", 1);
+      });
+      if (flip) s.attr("transform", "scale(-1,1)");
+      return s;
+    }
+
+    function drawRace(W, phase) {
+      var narrow = R.isNarrow(W);
+      var lab = narrow ? 0 : 150, padR = 8;
+      var road = 28, step = narrow ? 50 : 34, lead = narrow ? 18 : 0, top = 4;
+      var H = top + step * 2 + 18;
+      raceHost.select("svg").remove();
+      var svg = raceHost.append("svg").attr("width", W).attr("height", H);
+      var x = d3.scaleLinear().domain([0, 1]).range([lab + 6, W - padR - 6]);
+      var lanes = [
+        { label: "Tempo trascorso", val: (YL - Y0) + " anni su " + (YT - Y0), share: timeShare, color: "var(--grey-3)" },
+        { label: "Strada percorsa", val: f0(roadShare * 100) + "% del calo necessario", share: roadShare, color: "var(--red)" }
+      ];
+      var yRoads = [];
+      lanes.forEach(function (l, i) {
+        var yTop = top + i * step + lead;
+        yRoads.push(yTop);
+        var g = svg.append("g");
+        g.append("rect").attr("x", x(0) - 4).attr("y", yTop).attr("width", x(1) - x(0) + 8).attr("height", road).attr("rx", 3).style("fill", "var(--grey-5)");
+        g.append("line").attr("x1", x(0)).attr("x2", x(1)).attr("y1", yTop + road).attr("y2", yTop + road)
+          .style("stroke", "var(--grey-4)").style("stroke-dasharray", "8 7").style("stroke-width", 1.2);
+        if (narrow) {
+          var t = g.append("text").attr("class", "lane-label").attr("x", x(0)).attr("y", yTop - 6).text(l.label + ": ");
+          t.append("tspan").attr("class", "lane-value").text(l.val);
+        } else {
+          g.append("text").attr("class", "lane-label").attr("x", lab - 6).attr("y", yTop + 11).attr("text-anchor", "end").text(l.label);
+          g.append("text").attr("class", "lane-value").attr("x", lab - 6).attr("y", yTop + 25).attr("text-anchor", "end").text(l.val);
+        }
+        var car = g.append("g");
+        carSide(car, l.color);
+        var y = yTop + road - 3;
+        var x0 = x(0) - 6, x1 = x(l.share) - 46;
+        if (phase === "play") {
+          car.attr("transform", "translate(" + x0 + "," + y + ")")
+            .transition().delay(200 + i * 250).duration(1800).ease(d3.easeCubicInOut)
+            .attr("transform", "translate(" + Math.max(x0, x1) + "," + y + ")");
+          car.selectAll(".wheel").transition().delay(200 + i * 250).duration(1800).ease(d3.easeCubicInOut)
+            .attrTween("transform", function () { var t0 = this.getAttribute("transform"); return function (t) { return t0 + " rotate(" + (t * 720) + ")"; }; });
+        } else {
+          car.attr("transform", "translate(" + (phase === "pre" ? x0 : Math.max(x0, x1)) + "," + y + ")");
+        }
+      });
+      var yA = yRoads[0], yB = yRoads[1] + road;
+      [[0, Y0, "partenza"], [1, YT, "traguardo"]].forEach(function (d) {
+        var gx = svg.append("g").attr("transform", "translate(" + x(d[0]) + ",0)");
+        if (d[0] === 1) {
+          var n = 10, hh = (yB - yA) / n;
+          for (var r = 0; r < n; r++) for (var c = 0; c < 2; c++)
+            gx.append("rect").attr("x", c * 4 - 4).attr("y", yA + r * hh).attr("width", 4).attr("height", hh)
+              .style("fill", (r + c) % 2 ? "var(--ink)" : "var(--bg)");
+        } else {
+          gx.append("line").attr("y1", yA).attr("y2", yB).style("stroke", "var(--ink)").style("stroke-width", 1.5);
+        }
+        gx.append("text").attr("class", "tick-year").attr("y", yB + 14).attr("text-anchor", d[0] ? "end" : "start").attr("x", d[0] ? 4 : 0)
+          .text(d[1] + " · " + d[2]);
+      });
+    }
+
+    // ---------- grafico ----------
+    var host = document.getElementById("chart");
+    var tip = R.tooltip(host);
+    R.dismissOutside(host, function () { tip.hide(); });
+    var rate = Math.round(lastRate * 1000) / 10;   // valore iniziale dello slider
+    var lastW = 0, redrawProj = function () {};
+
+    function projection(r) {
+      return d3.range(YL, YT + 1).map(function (y) { return { y: y, m: last * Math.pow(1 - r / 100, y - YL) }; });
+    }
+
+    function draw(W, phase) {
+      lastW = W;
+      var narrow = R.isNarrow(W);
+      var m = { top: 16, right: narrow ? 46 : 92, bottom: 26, left: 44 };
+      var H = narrow ? 300 : 360, w = W - m.left - m.right, h = H - m.top - m.bottom;
+      var x = d3.scaleLinear().domain([2010, YT]).range([0, w]);
+      var y = d3.scaleLinear().domain([0, 4400]).range([h, 0]);
+      var line = d3.line().x(function (d) { return x(d.y); }).y(function (d) { return y(d.m); }).curve(d3.curveMonotoneX);
+
+      d3.select(host).select("svg").remove();
+      var svg = d3.select(host).insert("svg", ".r-tip").attr("width", W).attr("height", H).attr("role", "img")
+        .attr("aria-label", "Grafico a linee dei morti in incidenti stradali in Italia dal 2010 al " + YL + ": da " + f0(byY[2010]) + " a " + f0(last) +
+          ". Per l'obiettivo europeo nel " + YT + " dovrebbero essere " + f0(target2030) + ". Serve un calo del " + f1(need * 100) + "% all'anno.");
+      svg.append("title").text("Morti sulle strade e obiettivo 2030");
+      var g = svg.append("g").attr("transform", "translate(" + m.left + "," + m.top + ")");
+
+      g.append("g").attr("class", "grid").selectAll("line").data(y.ticks(4)).join("line").attr("x1", 0).attr("x2", w).attr("y1", y).attr("y2", y);
+      g.append("g").attr("class", "axis").selectAll("text").data(y.ticks(4)).join("text").attr("class", "tick-label")
+        .attr("x", -8).attr("y", y).attr("dy", "0.35em").attr("text-anchor", "end").text(f0);
+      var xt = narrow ? [2010, 2015, 2019, 2025, 2030] : [2010, 2013, 2016, 2019, 2022, 2025, 2028, 2030];
+      g.append("g").attr("class", "axis").selectAll("text").data(xt).join("text").attr("class", "tick-label")
+        .attr("x", x).attr("y", h + 18).attr("text-anchor", "middle").text(function (d) { return narrow && d !== 2010 ? "’" + String(d).slice(2) : d; });
+      g.append("line").attr("class", "baseline").attr("x1", 0).attr("x2", w).attr("y1", h + 0.5).attr("y2", h + 0.5);
+
+      // zona futura
+      g.append("rect").attr("x", x(YL)).attr("y", 0).attr("width", x(YT) - x(YL)).attr("height", h).style("fill", "var(--grey-5)").style("opacity", 0.35);
+
+      // percorso europeo
+      var pEu = g.append("path").datum(path).attr("d", line).style("fill", "none").style("stroke", "var(--blue)").style("stroke-width", 1.6).style("stroke-dasharray", "5 4");
+      R.enter(pEu, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 1); }, 500);
+
+      // traguardo
+      var fx = x(YT), fy = y(target2030);
+      var flag = g.append("g").attr("transform", "translate(" + fx + "," + fy + ")");
+      flag.append("circle").attr("r", 4.5).style("fill", "var(--blue)");
+      flag.append("text").attr("class", "series-label").attr("x", 8).attr("y", -2).style("fill", "var(--blue)").text(f0(target2030));
+      flag.append("text").attr("class", "series-label--sub").attr("x", 8).attr("y", 12).text(narrow ? "obiettivo" : "obiettivo " + YT);
+
+      // tappe del Piano nazionale
+      var tp = g.append("g").selectAll("g").data(tappe.filter(function (t) { return t.y < YT; })).join("g")
+        .attr("transform", function (d) { return "translate(" + x(d.y) + "," + y(d.m) + ")"; });
+      tp.append("circle").attr("r", 4).style("fill", "var(--bg)").style("stroke", "var(--blue)").style("stroke-width", 1.6);
+
+      // serie reale
+      var real = g.append("path").datum(serie).attr("d", line).style("fill", "none").style("stroke", "var(--ink)").style("stroke-width", 2.2).attr("class", "mark");
+      if (phase !== "static") {
+        var L = real.node().getTotalLength();
+        real.attr("stroke-dasharray", L + " " + L).attr("stroke-dashoffset", L);
+        if (phase === "play") real.transition().duration(1400).ease(d3.easeCubicOut).attr("stroke-dashoffset", 0)
+          .on("end", function () { d3.select(this).attr("stroke-dasharray", null); });
+      }
+      var dots = g.append("g").selectAll("circle").data(serie).join("circle").attr("cx", function (d) { return x(d.y); }).attr("cy", function (d) { return y(d.m); })
+        .attr("r", function (d) { return d.y === YL || d.y === Y0 ? 4 : 0; }).style("fill", "var(--ink)");
+      g.append("text").attr("class", "series-label").attr("x", x(YL) + 6).attr("y", y(last) - 10).attr("text-anchor", "start").text(f0(last));
+      g.append("text").attr("class", "series-label--sub").attr("x", x(Y0) - 8).attr("y", y(base) + 18).attr("text-anchor", "end").text(f0(base) + (narrow ? "" : " nel " + Y0));
+
+      // annotazione: tappa 2024 mancata
+      var gap = byY[2024] - t2024.m;
+      var an = g.append("g").attr("class", "anno");
+      var ax = x(2024), ay1 = y(byY[2024]), ay2 = y(t2024.m);
+      an.append("line").attr("class", "dash").attr("x1", ax).attr("x2", ax).attr("y1", ay1 + 4).attr("y2", ay2 - 4);
+      an.append("line").attr("x1", ax).attr("x2", ax).attr("y1", ay2 + 5).attr("y2", ay2 + 18);
+      var at = an.append("text").attr("x", ax).attr("y", ay2 + 32).attr("text-anchor", "end");
+      at.append("tspan").attr("class", "em").text("Tappa 2024 mancata: ");
+      at.append("tspan").text(f0(gap) + " morti in più");
+      R.wrap(at, narrow ? 110 : 150);
+      at.selectAll("tspan").attr("x", ax + 6);
+      R.enter(an, phase, function (s) { s.style("opacity", 0); }, function (s) { s.style("opacity", 1); }, 900);
+
+      // proiezione
+      var gp = g.append("g");
+      redrawProj = function (animate) {
+        var pr = projection(rate);
+        var end = pr[pr.length - 1].m;
+        var ok = end <= target2030 + 0.5;
+        var col = ok ? "var(--blue)" : "var(--red)";
+        var sel = gp.selectAll("path").data([pr]);
+        sel.join("path").style("fill", "none").style("stroke-width", 2).style("stroke-dasharray", "2 4").style("stroke-linecap", "round")
+          .style("stroke", col).transition().duration(animate ? 250 : 0).attr("d", line);
+        var lab = gp.selectAll("g.pl").data([end]).join(function (e) { var gg = e.append("g").attr("class", "pl"); gg.append("circle").attr("r", 4); gg.append("text").attr("class", "proj-label").attr("x", 8).attr("dy", "0.35em"); return gg; });
+        lab.transition().duration(animate ? 250 : 0).attr("transform", "translate(" + x(YT) + "," + y(end) + ")");
+        lab.select("circle").style("fill", col);
+        var yLab = Math.abs(y(end) - fy) < 30 ? (end > target2030 ? -16 : 16) : 0;
+        lab.select("text").style("fill", col).attr("y", yLab).text(ok ? "" : f0(end));
+        updateVerdict(end, ok);
+      };
+      if (phase === "play") { gp.style("opacity", 0).transition().delay(1300).duration(400).style("opacity", 1); }
+      else if (phase === "pre") gp.style("opacity", 0);
+      redrawProj(false);
+
+      // interazione
+      var bis = d3.bisector(function (d) { return d.y; }).center;
+      var cross = g.append("line").attr("class", "crosshair").attr("y1", 0).attr("y2", h).style("opacity", 0);
+      g.append("rect").attr("class", "hit").attr("width", x(YL) + 10).attr("height", h)
+        .on("pointermove pointerdown", function (ev) {
+          var px = d3.pointer(ev)[0], d = serie[bis(serie, x.invert(px))];
+          cross.attr("x1", x(d.y)).attr("x2", x(d.y)).style("opacity", 1);
+          var pe = path.filter(function (p) { return p.y === d.y; })[0];
+          var rows = [];
+          if (pe) rows.push(["Percorso europeo", f0(pe.m)]);
+          var tq = tappe.filter(function (t) { return t.y === d.y; })[0];
+          if (tq) rows.push(["Tappa del Piano nazionale", f0(tq.m)]);
+          tip.show(R.tipHTML({ title: String(d.y), value: f0(d.m), unit: "morti", rows: rows,
+            note: d.y === 2020 ? "Anno delle restrizioni per la pandemia" : null }), x(d.y) + m.left, y(d.m) + m.top);
+        })
+        .on("pointerleave", function (ev) { if (ev.pointerType === "mouse") { tip.hide(); cross.style("opacity", 0); } });
+
+      var key = d3.select("#key").html("");
+      key.append("span").html('<i class="sw" style="background:var(--ink)"></i>Morti registrati');
+      key.append("span").html('<i class="sw" style="background:none;border-top:2px dashed var(--blue);height:0;width:16px;border-radius:0"></i>Percorso europeo');
+      key.append("span").html('<i class="sw sw--ring" style="width:9px;height:9px"></i>Tappe del Piano nazionale');
+      key.append("span").html('<i class="sw" style="background:none;border-top:2px dotted var(--red);height:0;width:16px;border-radius:0"></i>La tua proiezione');
+      drawRace(W, phase);
+    }
+
+    // ---------- controlli ----------
+    var slider = document.getElementById("rate");
+    var presets = [
+      { k: "media", lab: "Media 2019-" + YL + " (−" + f1(avgRate * 100) + "%)", v: Math.round(avgRate * 1000) / 10 },
+      { k: "ultimo", lab: "Come nel " + YL + " (−" + f1(lastRate * 100) + "%)", v: Math.round(lastRate * 1000) / 10 },
+      { k: "need", lab: "Ritmo necessario (−" + f1(need * 100) + "%)", v: Math.ceil(need * 1000) / 10 }
+    ];
+    var pb = d3.select("#presets").selectAll("button").data(presets).join("button").attr("type", "button").text(function (d) { return d.lab; })
+      .on("click", function (ev, d) { setRate(d.v, true); });
+    function setRate(v, animate) {
+      rate = +v; slider.value = rate;
+      d3.select("#rate-val").text("−" + f1(rate) + "%");
+      pb.attr("aria-pressed", function (d) { return Math.abs(d.v - rate) < 0.05 ? "true" : "false"; });
+      redrawProj(animate);
+    }
+    function updateVerdict(end, ok) {
+      var gapE = Math.round(end - target2030);
+      d3.select("#verdict").html(ok
+        ? "Con un calo del <b>" + f1(rate) + "%</b> ogni anno, nel " + YT + " i morti scenderebbero a <b>" + f0(end) + "</b>: obiettivo raggiunto."
+        : "Con un calo del <b>" + f1(rate) + "%</b> ogni anno, nel " + YT + " i morti sarebbero <b>" + f0(end) + "</b>, cioè <b>" + f0(gapE) + " in più</b> dell'obiettivo.");
+    }
+    slider.addEventListener("input", function () { setRate(this.value, false); });
+
+    R.responsive(host, function (W, phase) { draw(W, phase); });
+    setRate(rate, false);
+  }).catch(function (e) { R.fail("#chart", e); });
+})();
+</script>
+</body>
+</html>

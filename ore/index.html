@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le 24 ore della strada: incidenti e morti per ora del giorno – Radar QN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<style>
+  .r-toggle { display: inline-flex; gap: 0; border: 1px solid var(--rule); border-radius: 999px; padding: 2px; }
+  .r-toggle button { font: 500 13px/1 var(--sans); color: var(--ink-2); background: none; border: 0; border-radius: 999px; padding: 7px 12px; cursor: pointer; }
+  .r-toggle button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+  .r-toggle button:focus-visible, .play:focus-visible, .clock input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .scene { margin: 22px 0 0; position: relative; }
+  .scene svg { display: block; width: 100%; border-radius: 3px; }
+  .clock { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 14px 0 0; }
+  .clock input[type=range] { flex: 1 1 200px; accent-color: var(--blue); height: 28px; }
+  .play { font: 600 13px/1 var(--sans); color: var(--bg); background: var(--ink); border: 0; border-radius: 999px; padding: 8px 14px 8px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
+  .play svg { width: 10px; height: 10px; fill: currentColor; }
+  .readout { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; align-items: baseline; margin: 14px 0 0; }
+  .readout__h { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; grid-row: span 2; line-height: 1; }
+  .readout__l { font-size: 14px; line-height: 1.4; color: var(--ink-2); }
+  .readout__l b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .readout__l .em-red { color: var(--red); }
+  .bar-sel { fill: var(--blue); }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title">Alle sei di sera il picco degli incidenti, di notte i più letali</h1>
+    <p class="r-sub">Incidenti stradali con lesioni a persone e morti entro 30 giorni per ora del giorno, nei giorni feriali e festivi. Italia, anno 2025</p>
+  </header>
+
+  <div class="r-big" id="big" aria-hidden="true">
+    <span class="r-big__num" id="big-num">&nbsp;</span>
+    <span class="r-big__label" id="big-label"></span>
+  </div>
+
+  <div class="r-toggle" role="group" aria-label="Tipo di giorno" style="margin-top:18px">
+    <button type="button" data-k="fer" aria-pressed="true">Giorni feriali</button>
+    <button type="button" data-k="fes" aria-pressed="false">Domeniche e festivi</button>
+  </div>
+
+  <figure class="scene" id="scene" aria-hidden="true"></figure>
+
+  <div class="clock">
+    <button type="button" class="play" id="play" aria-label="Fai scorrere le ore"><svg viewBox="0 0 10 10" id="play-ico"><path d="M1,0 L9,5 L1,10 Z"/></svg><span>Fai scorrere il giorno</span></button>
+    <input type="range" id="hour" min="1" max="24" step="1" aria-label="Ora del giorno">
+  </div>
+  <div class="readout" aria-live="polite">
+    <span class="readout__h" id="ro-h"></span>
+    <span class="readout__l" id="ro-1"></span>
+    <span class="readout__l" id="ro-2"></span>
+  </div>
+
+  <div class="r-panels">
+    <figure class="r-chart" id="c-inc">
+      <p class="r-chart__head">Incidenti</p>
+      <p class="r-chart__sub" id="c-inc-sub">Quota sul totale del tipo di giorno, %</p>
+    </figure>
+    <figure class="r-chart" id="c-mor">
+      <p class="r-chart__head">Quanto sono gravi</p>
+      <p class="r-chart__sub">Morti ogni 100 incidenti, tutti i giorni</p>
+    </figure>
+  </div>
+
+  <p class="r-note" id="nota"></p>
+
+  <footer class="r-foot">
+    <span>Fonte: Istat-ACI, Incidenti stradali anno 2025, tavola 2.10 (aggiornamento del 15 ottobre 2026)</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var R = Radar, fmt = R.fmt;
+  var f0 = function (v) { return fmt(v, 0); }, f1 = function (v) { return fmt(v, 1); };
+
+  R.loadCSV("../data/incidenti-per-ora-2025.csv").then(function (rows) {
+    var hours = rows.filter(function (r) { return /^\d+$/.test(r["Ora"]); }).map(function (r) {
+      return { h: +r["Ora"], fer: R.num(r["Incidenti feriali"]), fes: R.num(r["Incidenti festivi"]), tot: R.num(r["Incidenti totale"]),
+        mfer: R.num(r["Morti feriali"]), mfes: R.num(r["Morti festivi"]), mtot: R.num(r["Morti totale"]) };
+    });
+    var TOT = { fer: d3.sum(rows, function (r) { return R.num(r["Incidenti feriali"]); }), fes: d3.sum(rows, function (r) { return R.num(r["Incidenti festivi"]); }) };
+    hours.forEach(function (d) { d.idx = d.mtot / d.tot * 100; d.sfer = d.fer / TOT.fer; d.sfes = d.fes / TOT.fes; });
+    var peak = hours.slice().sort(function (a, b) { return b.fer - a.fer; })[0];
+    var worst = hours.slice().sort(function (a, b) { return b.idx - a.idx; })[0];
+    var ratio = worst.idx / peak.idx;
+    var hl = function (h) { return "ore " + h; };
+    var span = function (h) { return "dalle " + (h - 1) + " alle " + h; };
+
+    d3.select("#big-label").text("gli incidenti nei giorni feriali " + span(peak.h) + ", l'ora peggiore: il " + f1(peak.sfer * 100) +
+      "% del totale. Tra le " + (worst.h - 1) + " e le " + worst.h + " del mattino ne avvengono molti meno, ma muoiono " + f1(worst.idx) + " persone ogni 100 incidenti: " +
+      (ratio >= 2.95 ? "circa " + f0(ratio) + " volte" : f1(ratio) + " volte") + " di più");
+    var bigNum = d3.select("#big-num");
+    if (R.reduced) bigNum.text(f0(peak.fer));
+    else { bigNum.text("0"); R.onFirstView(document.getElementById("big"), function () { R.countUp(bigNum, peak.fer, f0, "play"); }); }
+    d3.select("#nota").text("L'Istat assegna ogni incidente all'ora che si chiude: l'ora 18 comprende gli incidenti dalle 17.01 alle 18. Le quote sono calcolate sul totale dei giorni feriali (" +
+      f0(TOT.fer) + " incidenti) o festivi (" + f0(TOT.fes) + "), comprese le poche ore non indicate. Tra i festivi l'Istat conta tutte le domeniche e le festività nazionali. La gravità è calcolata su tutti i giorni, perché nelle singole ore i morti sono pochi. Le auto della scena sono proporzionali agli incidenti dell'ora scelta.");
+
+    var dayType = "fer", hour = peak.h;
+    var qh = +new URLSearchParams(location.search).get("ora");
+    if (qh >= 1 && qh <= 24) hour = qh;
+    var slider = document.getElementById("hour");
+    slider.value = hour;
+
+    // ---------- scena animata ----------
+    var scene = d3.select("#scene");
+    var SKY_DAY = d3.color("#b3dcfd"), SKY_NIGHT = d3.color("#132856"), SKY_DUSK = d3.color("#ff7f7b");
+    var cars = [], sceneW = 0, sceneH = 0, sceneSvg, gCars, skyRect, sun, moon, stars, windows, roadY, raf = null, visible = true, lastT = 0;
+    var maxInc = d3.max(hours, function (d) { return Math.max(d.fer, d.fes); });
+
+    function light(h) {           // 0 notte, 1 pieno giorno (illustrativo)
+      var c = h - 0.5;
+      if (c < 6 || c > 20.5) return 0;
+      return Math.max(0, Math.sin(Math.PI * (c - 6) / 14.5));
+    }
+    function skyColor(h) {
+      var l = light(h), base = d3.interpolateRgb(SKY_NIGHT, SKY_DAY)(Math.pow(l, 0.6));
+      var c = h - 0.5, dusk = Math.max(0, 1 - Math.abs(c - 19.8) / 1.6) + Math.max(0, 1 - Math.abs(c - 6.6) / 1.3);
+      return d3.interpolateRgb(base, SKY_DUSK)(Math.min(0.45, dusk * 0.45));
+    }
+    function carShape(g, color, night) {
+      g.append("path").attr("d", "M2,-7 Q2,-12 8,-12 L13,-12 L19,-19 Q21,-21 25,-21 L33,-21 Q37,-21 39,-18 L42,-12 Q46,-11 46,-7 L46,-4 Q46,-3 45,-3 L3,-3 Q2,-3 2,-4 Z").style("fill", color);
+      g.append("path").attr("class", "win").attr("d", "M15.5,-12.5 L20.5,-18.5 Q21.5,-19.5 23,-19.5 L27.5,-19.5 L27.5,-12.5 Z M29.5,-12.5 L29.5,-19.5 L33,-19.5 Q35.5,-19.5 36.5,-17.5 L39,-12.5 Z").style("fill", "#dfe9f5").style("opacity", 0.9);
+      g.append("path").attr("class", "beam").attr("d", "M45,-9 L80,-16 L80,2 Z").style("fill", "#ffd36b").style("opacity", 0);
+      g.append("rect").attr("x", 43).attr("y", -10).attr("width", 3).attr("height", 2).attr("rx", 1).style("fill", "#ffd36b");
+      g.append("rect").attr("x", 2).attr("y", -10).attr("width", 2).attr("height", 2).style("fill", "#e63633");
+      [12, 36].forEach(function (cx) {
+        var w = g.append("g").attr("class", "wheel").attr("data-cx", cx);
+        w.append("circle").attr("cx", cx).attr("cy", -3).attr("r", 4.6).style("fill", "#333536");
+        w.append("circle").attr("cx", cx).attr("cy", -3).attr("r", 1.8).style("fill", "#b1b4b8");
+      });
+    }
+    var PALETTE = ["#8a8e91", "#616467", "#b1b4b8", "#3f8bed", "#d7d8da", "#1354d9", "#76b7f7", "#616467"];
+
+    function buildScene(W) {
+      sceneW = W; sceneH = R.isNarrow(W) ? 150 : 180;
+      scene.select("svg").remove();
+      sceneSvg = scene.append("svg").attr("viewBox", "0 0 " + W + " " + sceneH).attr("height", sceneH);
+      skyRect = sceneSvg.append("rect").attr("width", W).attr("height", sceneH);
+      stars = sceneSvg.append("g").selectAll("circle").data(d3.range(36).map(function (i) { return { x: (i * 97.3) % W, y: 8 + (i * 53.7) % (sceneH * 0.45), r: 0.6 + (i % 3) * 0.4 }; }))
+        .join("circle").attr("cx", function (d) { return d.x; }).attr("cy", function (d) { return d.y; }).attr("r", function (d) { return d.r; }).style("fill", "#ffffff");
+      sun = sceneSvg.append("circle").attr("r", 13).style("fill", "#ffd36b");
+      moon = sceneSvg.append("g");
+      moon.append("circle").attr("r", 10).style("fill", "#f2f2f2");
+      moon.append("circle").attr("r", 10).attr("cx", 5).attr("cy", -3).attr("class", "moon-cut");
+      // città
+      roadY = sceneH - 34;
+      var city = sceneSvg.append("g");
+      var bx = 0, i = 0, bld = [];
+      while (bx < W) {
+        var bw = 26 + (i * 37) % 34, bh = 30 + (i * 53) % (sceneH * 0.42);
+        bld.push({ x: bx, w: bw, h: bh, i: i });
+        bx += bw + 2 + (i % 3) * 3; i++;
+      }
+      city.selectAll("rect").data(bld).join("rect").attr("x", function (d) { return d.x; }).attr("y", function (d) { return roadY - 10 - d.h; })
+        .attr("width", function (d) { return d.w; }).attr("height", function (d) { return d.h + 10; }).attr("class", "bld");
+      var win = [];
+      bld.forEach(function (b) {
+        for (var yy = roadY - b.h; yy < roadY - 16; yy += 9) for (var xx = b.x + 4; xx < b.x + b.w - 5; xx += 7)
+          if (((xx * 7 + yy * 13 + b.i) % 5) < 2) win.push({ x: xx, y: yy, k: (xx + yy) % 7 });
+      });
+      windows = city.append("g").selectAll("rect").data(win).join("rect").attr("x", function (d) { return d.x; }).attr("y", function (d) { return d.y; })
+        .attr("width", 3).attr("height", 4).style("fill", "#ffd36b");
+      // strada
+      sceneSvg.append("rect").attr("y", roadY - 12).attr("width", W).attr("height", sceneH - roadY + 12).style("fill", "#3f4245");
+      sceneSvg.append("line").attr("x1", 0).attr("x2", W).attr("y1", roadY + 6).attr("y2", roadY + 6).style("stroke", "#d7d8da").style("stroke-dasharray", "14 12").style("stroke-width", 2);
+      sceneSvg.append("rect").attr("y", roadY - 13).attr("width", W).attr("height", 2).style("fill", "#8a8e91");
+      gCars = sceneSvg.append("g");
+      cars = [];
+      updateScene(false);
+    }
+
+    function updateScene(animate) {
+      if (!sceneSvg) return;
+      var d = hours[hour - 1], n = Math.max(1, Math.round((dayType === "fer" ? d.fer : d.fes) / maxInc * 16));
+      var l = light(hour), night = l < 0.18;
+      var dur = animate && !R.reduced ? 500 : 0;
+      skyRect.transition().duration(dur).style("fill", skyColor(hour));
+      stars.transition().duration(dur).style("opacity", night ? 0.85 : 0);
+      sceneSvg.selectAll(".bld").transition().duration(dur).style("fill", night ? "#0d1a3a" : d3.interpolateRgb("#8a8e91", "#616467")(0.3 + 0.4 * (1 - l)));
+      windows.transition().duration(dur).style("opacity", function (w) { return night ? (w.k < 5 ? 0.95 : 0) : (l < 0.45 && w.k < 2 ? 0.8 : 0); });
+      sceneSvg.selectAll(".moon-cut").style("fill", skyColor(hour));
+      // sole e luna su un arco
+      var c = hour - 0.5, arcX = function (t) { return sceneW * (0.08 + 0.84 * t); }, arcY = function (t) { return sceneH * 0.5 - Math.sin(Math.PI * t) * sceneH * 0.36; };
+      var ts = Math.min(1, Math.max(0, (c - 6) / 14.5)), tm = ((c + 24 - 20.5) % 24) / 9.5;
+      sun.transition().duration(dur).attr("cx", arcX(ts)).attr("cy", arcY(ts)).style("opacity", l > 0.02 ? 1 : 0);
+      moon.transition().duration(dur).attr("transform", "translate(" + arcX(Math.min(1, tm)) + "," + arcY(Math.min(1, tm)) + ")").style("opacity", night && tm <= 1 ? 1 : 0);
+      // auto: aggiungo o tolgo per arrivare a n
+      while (cars.length < n) {
+        var k = cars.length, g = gCars.append("g"), dir = k % 2 ? -1 : 1;
+        carShape(g, PALETTE[k % PALETTE.length]);
+        var car = { g: g, dir: dir, x: Math.random() * (sceneW + 120) - 60, v: 38 + (k * 17) % 30, lane: dir > 0 ? roadY + 1 : roadY + 19 };
+        cars.push(car);
+        if (dur) g.style("opacity", 0).transition().duration(dur).style("opacity", 1);
+      }
+      while (cars.length > n) { var cr = cars.pop(); if (dur) cr.g.transition().duration(dur).style("opacity", 0).remove(); else cr.g.remove(); }
+      cars.forEach(function (cr) { cr.g.selectAll(".beam").transition().duration(dur).style("opacity", night ? 0.28 : 0); });
+      place(0);
+    }
+    function place(dt) {
+      cars.forEach(function (cr) {
+        cr.x += cr.dir * cr.v * dt;
+        if (cr.dir > 0 && cr.x > sceneW + 40) cr.x = -90;
+        if (cr.dir < 0 && cr.x < -90) cr.x = sceneW + 40;
+        cr.g.attr("transform", "translate(" + cr.x.toFixed(1) + "," + cr.lane + ")" + (cr.dir < 0 ? " scale(-1,1)" : ""));
+        cr.spin = ((cr.spin || 0) + cr.v * dt * 25) % 360;
+        cr.g.selectAll(".wheel").attr("transform", function () { var cx = +this.getAttribute("data-cx"); return "rotate(" + cr.spin.toFixed(0) + "," + cx + ",-3)"; });
+      });
+    }
+    function loop(t) {
+      var dt = lastT ? Math.min(0.05, (t - lastT) / 1000) : 0; lastT = t;
+      place(dt);
+      raf = requestAnimationFrame(loop);
+    }
+    function startLoop() { if (!R.reduced && !raf && visible) { lastT = 0; raf = requestAnimationFrame(loop); } }
+    function stopLoop() { if (raf) cancelAnimationFrame(raf); raf = null; }
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (es) { visible = es[0].isIntersecting; if (visible) startLoop(); else stopLoop(); }).observe(document.getElementById("scene"));
+    }
+
+    // ---------- grafici ----------
+    var hostI = document.getElementById("c-inc"), hostM = document.getElementById("c-mor");
+    var tipI = R.tooltip(hostI), tipM = R.tooltip(hostM);
+    R.dismissOutside(hostI, function () { tipI.hide(); });
+    R.dismissOutside(hostM, function () { tipM.hide(); });
+    var barsI, barsM;
+
+    function bars(host, W, phase, key, isIdx, tip) {
+      var narrow = R.isNarrow(W);
+      var m = { top: 18, right: 4, bottom: 22, left: 4 }, H = 170, w = W - m.left - m.right, h = H - m.top - m.bottom;
+      var x = d3.scaleBand().domain(hours.map(function (d) { return d.h; })).range([0, w]).paddingInner(0.18);
+      var vmax = isIdx ? d3.max(hours, function (d) { return d.idx; }) : d3.max(hours, function (d) { return Math.max(d.sfer, d.sfes); });
+      var y = d3.scaleLinear().domain([0, vmax]).range([h, 0]);
+      var val = function (d) { return isIdx ? d.idx : d[key]; };
+      d3.select(host).select("svg").remove();
+      var svg = d3.select(host).insert("svg", ".r-tip").attr("width", W).attr("height", H).attr("role", "img")
+        .attr("aria-label", isIdx ? "Morti ogni 100 incidenti per ora: il massimo è " + hl(worst.h) + " con " + f1(worst.idx) + ", il minimo nelle ore di punta"
+          : "Quota di incidenti per ora del giorno: il picco è " + hl(peak.h));
+      var g = svg.append("g").attr("transform", "translate(" + m.left + "," + m.top + ")");
+      g.append("line").attr("class", "baseline").attr("x1", 0).attr("x2", w).attr("y1", h + 0.5).attr("y2", h + 0.5);
+      var b = g.append("g").selectAll("path").data(hours).join("path").attr("class", "mark")
+        .style("fill", function (d) { return isIdx && d === worst ? "var(--red)" : "var(--grey-4)"; });
+      R.enter(b, phase,
+        function (s) { s.attr("d", function (d) { return R.barPathV(x(d.h), h, x.bandwidth(), 0, 2); }); },
+        function (s) {
+          if (s.attrTween) s.attrTween("d", function (d) { var v = val(d); return function (t) { return R.barPathV(x(d.h), y(v * t), x.bandwidth(), h - y(v * t), 2); }; });
+          else s.attr("d", function (d) { return R.barPathV(x(d.h), y(val(d)), x.bandwidth(), h - y(val(d)), 2); });
+        }, 0);
+      var ticks = narrow ? [6, 12, 18, 24] : [3, 6, 9, 12, 15, 18, 21, 24];
+      g.append("g").selectAll("text").data(ticks).join("text").attr("class", "tick-label").attr("x", function (d) { return x(d) + x.bandwidth() / 2; })
+        .attr("y", h + 16).attr("text-anchor", "middle").text(function (d) { return d; });
+      var lab = g.append("text").attr("class", "val-label").attr("text-anchor", "middle");
+      g.append("g").selectAll("rect").data(hours).join("rect").attr("class", "hit").attr("x", function (d) { return x(d.h) - 1; }).attr("width", x.bandwidth() + 2)
+        .attr("y", 0).attr("height", h)
+        .on("pointerenter", function (ev, d) {
+          tip.show(R.tipHTML({ title: hl(d.h) + " (" + span(d.h) + ")", value: isIdx ? f1(d.idx) : f1(d[key] * 100) + "%",
+            unit: isIdx ? "morti ogni 100 incidenti" : "degli incidenti",
+            rows: isIdx ? [["Incidenti", f0(d.tot)], ["Morti", f0(d.mtot)]] : [["Incidenti", f0(key === "sfer" ? d.fer : d.fes)], ["Morti", f0(key === "sfer" ? d.mfer : d.mfes)]] }),
+            x(d.h) + m.left, y(val(d)) + m.top);
+        })
+        .on("pointerleave", function (ev) { if (ev.pointerType === "mouse") tip.hide(); })
+        .on("click", function (ev, d) { setHour(d.h, true); stopPlay(); });
+      return { sel: function (hh) {
+        b.classed("bar-sel", function (d) { return d.h === hh && !(isIdx && d === worst); })
+          .style("fill", function (d) { return isIdx && d === worst ? "var(--red)" : (d.h === hh ? "var(--blue)" : "var(--grey-4)"); });
+        var d = hours[hh - 1];
+        lab.attr("x", x(hh) + x.bandwidth() / 2).attr("y", y(val(d)) - 5).text(isIdx ? f1(d.idx) : f1(d[key] * 100));
+      } };
+    }
+
+    function drawAll(phase) {
+      var wI = Math.floor(hostI.getBoundingClientRect().width), wM = Math.floor(hostM.getBoundingClientRect().width);
+      barsI = bars(hostI, wI, phase, dayType === "fer" ? "sfer" : "sfes", false, tipI);
+      barsM = bars(hostM, wM, phase, null, true, tipM);
+      barsI.sel(hour); barsM.sel(hour);
+    }
+
+    function readout() {
+      var d = hours[hour - 1], inc = dayType === "fer" ? d.fer : d.fes, mo = dayType === "fer" ? d.mfer : d.mfes, sh = dayType === "fer" ? d.sfer : d.sfes;
+      d3.select("#ro-h").text(hl(hour));
+      d3.select("#ro-1").html("<b>" + f0(inc) + "</b> incidenti " + (dayType === "fer" ? "nei giorni feriali" : "di domenica e nei festivi") + " " + span(hour) + ", il <b>" + f1(sh * 100) + "%</b> del totale; <b>" + f0(mo) + "</b> morti");
+      d3.select("#ro-2").html("Su tutti i giorni dell'anno, in quest'ora: <b" + (d === worst ? ' class="em-red"' : "") + ">" + f1(d.idx) + "</b> morti ogni 100 incidenti");
+    }
+    function setHour(h, animate) {
+      hour = +h; slider.value = hour;
+      readout(); updateScene(animate);
+      if (barsI) { barsI.sel(hour); barsM.sel(hour); }
+    }
+    slider.addEventListener("input", function () { setHour(this.value, true); stopPlay(); });
+
+    d3.selectAll(".r-toggle button").on("click", function () {
+      dayType = this.getAttribute("data-k");
+      d3.selectAll(".r-toggle button").attr("aria-pressed", function () { return this.getAttribute("data-k") === dayType ? "true" : "false"; });
+      d3.select("#c-inc-sub").text("Quota sul totale " + (dayType === "fer" ? "dei giorni feriali" : "di domeniche e festivi") + ", %");
+      drawAll("play"); setHour(hour, true);
+    });
+
+    // play
+    var timer = null;
+    var playBtn = d3.select("#play");
+    function stopPlay() { if (timer) { clearInterval(timer); timer = null; } playBtn.select("span").text("Fai scorrere il giorno"); playBtn.select("path").attr("d", "M1,0 L9,5 L1,10 Z"); }
+    playBtn.on("click", function () {
+      if (timer) { stopPlay(); return; }
+      if (hour >= 24) setHour(1, true);
+      playBtn.select("span").text("Ferma"); playBtn.select("path").attr("d", "M1,0 H4 V10 H1 Z M6,0 H9 V10 H6 Z");
+      timer = setInterval(function () { if (hour >= 24) { stopPlay(); return; } setHour(hour + 1, true); }, R.reduced ? 1200 : 900);
+    });
+
+    var lastW = 0;
+    R.responsive(document.querySelector(".r-panels"), function (W, phase) {
+      if (Math.abs(W - lastW) > 0) { buildScene(Math.floor(document.getElementById("scene").getBoundingClientRect().width)); lastW = W; }
+      drawAll(phase);
+      readout();
+    });
+    startLoop();
+  }).catch(function (e) { R.fail("#scene", e); });
+})();
+</script>
+</body>
+</html>
